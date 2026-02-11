@@ -39,6 +39,13 @@ public class WeaponLinkHandler {
         return WeaponHudServiceHasId(id);
     }
 
+    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && "ordinance_core".equals(id.getPath());
+    }
+
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
     private static boolean WeaponHudServiceHasId(ResourceLocation id) {
         // Simple: accept any crusty_chunks id that WeaponHudService abbreviates.
@@ -86,6 +93,12 @@ public class WeaponLinkHandler {
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
+
+            // Keep ordinance core trigger channel in sync with our HUD channel.
+            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
+            if (isOrdinanceCore(level, pos)) {
+                tag.putInt("Channel", next);
+            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
