@@ -28,13 +28,25 @@ public class WeaponLinkHandler {
     // 10 channels: 0..9
     private static final int CHANNELS = 10;
 
+    private static final Set<String> MISSILE_HARDPOINT_PATHS = Set.of(
+            "empty_missile_hardpoint",
+            "strike_spear_missile_hardpoint",
+            "radar_spear_missile_hardpoint",
+            "fire_spear_missile_hardpoint",
+            "seeker_spear_missile_hardpoint"
+    );
+
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         return key != null && key.equals(id);
     }
 
+    private static ResourceLocation blockId(Level level, BlockPos pos) {
+        return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+    }
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
         return WeaponHudServiceHasId(id);
     }
@@ -67,10 +79,16 @@ public class WeaponLinkHandler {
         // Only operate on whitelisted weapons
         if (!isWhitelistedWeapon(level, pos)) return;
 
+        boolean isHardpoint = isMissileHardpoint(level, pos);
+        boolean sneaking = player.isShiftKeyDown();
+
         CompoundTag tag = be.getPersistentData();
 
         // Linking mode: valkyrien_warium:linker (wrench in linking mode)
         if (isItem(held, LINKER_ID)) {
+            // Hardpoints can only be linked while sneaking.
+            if (isHardpoint && !sneaking) return;
+
             CompoundTag it = held.getTag();
             if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return;
 
@@ -90,6 +108,9 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
+            // Hardpoints can only change channel while sneaking.
+            if (isHardpoint && !sneaking) return;
+
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
