@@ -1,0 +1,34 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="${mod_license}"
+
+[[dependencies.wariumtactics]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.wariumtactics]]
+    modId="valkyrienskies"
+    mandatory=true
+    versionRange="[2.4.0,)"
+    ordering="BEFORE"
+    side="BOTH"
+
+[[dependencies.wariumtactics]]
+    modId="crusty_chunks"
+    mandatory=false
+    versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+mixinConfigs="mixins.wariumtactics.json"
+description='''
+${mod_description}
+'''

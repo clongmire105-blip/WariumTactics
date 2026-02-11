@@ -1,0 +1,126 @@
+package com.grenadeMod.compat.camera;
+
+import com.grenadeMod.ModBlocks;
+import com.grenadeMod.ModEntities;
+import com.grenadeMod.compat.ModNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * A "remote sight" camera:
+ *  - Facing is locked to the opposite of placement direction
+ *  - When a player uses it, they are seated on an invisible seat to freeze their body
+ *  - POV moves to a CameraEntity located at this block, but view rotation is locked (no free-look)
+ *
+ * Later milestones will add:
+ *  - linker/channel integration with Valkyrien Warium control nodes
+ *  - weapon attachment + remote aiming cursor
+ */
+public class RemoteSightCameraBlock extends BaseEntityBlock {
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+
+    public RemoteSightCameraBlock(BlockBehaviour.Properties props) {
+        super(props);
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder builder) {
+        builder.add(FACING);
+    }
+
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        // "Opposite to what it's placed": camera looks away from the player placing it.
+        return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new RemoteSightCameraBlockEntity(pos, state);
+    }
+
+    @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
+
+        // Record where the player was when they entered view so we can restore on exit.
+        if (!CameraViewState.isViewing(sp)) {
+            CameraViewState.storeReturn(sp);
+            CameraViewState.setViewing(sp, true);
+        }
+
+        // If already viewing a camera/missile, exit first (server-authoritative).
+        Entity currentCam = sp.getCamera();
+        if (currentCam != sp) {
+            if (currentCam instanceof CameraEntity cam) {
+                sp.setCamera(sp);
+                ModNetworking.sendCameraViewTo(sp, sp.getId());
+                cam.discard();
+            } else {
+                sp.setCamera(sp);
+                ModNetworking.sendCameraViewTo(sp, sp.getId());
+            }
+        }
+
+        // If the player is already sitting on a seat from a prior session, clean it up.
+        if (sp.getVehicle() instanceof CameraSeatEntity seat) {
+            sp.stopRiding();
+            seat.discard();
+        }
+
+        // Seat the player on an invisible seat entity to keep their physical position fixed.
+        CameraSeatEntity seat = new CameraSeatEntity(ModEntities.CAMERA_SEAT_ENTITY.get(), serverLevel);
+        seat.setPos(sp.getX(), sp.getY(), sp.getZ());
+        seat.setYRot(sp.getYRot());
+        seat.setXRot(sp.getXRot());
+        seat.setOwner(sp);
+        serverLevel.addFreshEntity(seat);
+        sp.startRiding(seat, true);
+
+        Direction facing = state.getValue(FACING);
+        Vec3 spawn = Vec3.atCenterOf(pos);
+
+        CameraEntity cam = new CameraEntity(ModEntities.CAMERA_ENTITY.get(), serverLevel);
+        cam.setPos(spawn.x, spawn.y, spawn.z);
+
+        // Locked orientation based on block facing.
+        float lockedYaw = facing.toYRot();
+        float lockedPitch = 0.0f;
+        cam.setLocked(true, lockedYaw, lockedPitch);
+        cam.applyLook(lockedYaw, lockedPitch);
+
+        cam.setOwner(sp);
+        serverLevel.addFreshEntity(cam);
+
+        sp.setCamera(cam);
+        ModNetworking.sendCameraViewTo(sp, cam.getId());
+
+        return InteractionResult.SUCCESS;
+    }
+}

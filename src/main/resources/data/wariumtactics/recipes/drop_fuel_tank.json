@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " F ",
+    "FCF",
+    " F "
+  ],
+  "key": {
+    "F": { "item": "crusty_chunks:ordinance_fins" },
+    "C": { "item": "crusty_chunks:ordinance_core" }
+  },
+  "result": {
+    "item": "wariumtactics:drop_fuel_tank",
+    "count": 1
+  }
+}

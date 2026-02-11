@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.grenadeMod.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "FuelHoseDropTankLinkMixin",
+    "OrdinanceCorePowerProcedureMixin",
+    "ACFireScriptAmmoPoolMixin",
+    "LACFireScriptAmmoPoolMixin",
+    "RACFireScriptAmmoPoolMixin",
+    "RocketEntityGuidanceMixin",
+    "StrikeSpearHeavyImpactMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

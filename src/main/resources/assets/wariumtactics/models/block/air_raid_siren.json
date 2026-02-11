@@ -1,0 +1,76 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"texture_size": [32, 32],
+	"textures": {
+		"0": "wariumtactics:block/air_raid_siren",
+		"particle": "wariumtactics:block/air_raid_siren"
+	},
+	"elements": [
+		{
+			"from": [7, 1, 7],
+			"to": [9, 4, 9],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 0, 7]},
+			"faces": {
+				"north": {"uv": [10, 2, 11, 3.5], "texture": "#0"},
+				"east": {"uv": [7.5, 10, 8.5, 11.5], "texture": "#0"},
+				"south": {"uv": [8.5, 10, 9.5, 11.5], "texture": "#0"},
+				"west": {"uv": [0, 11, 1, 12.5], "texture": "#0"},
+				"up": {"uv": [4, 12, 3, 11], "texture": "#0"},
+				"down": {"uv": [5, 11, 4, 12], "texture": "#0"}
+			}
+		},
+		{
+			"from": [4, 4, 6],
+			"to": [12, 8, 10],
+			"rotation": {"angle": 0, "axis": "y", "origin": [4, 4, 6]},
+			"faces": {
+				"north": {"uv": [0, 6, 4, 8], "texture": "#0"},
+				"east": {"uv": [9.5, 9, 11.5, 11], "texture": "#0"},
+				"south": {"uv": [6, 0, 10, 2], "texture": "#0"},
+				"west": {"uv": [10, 0, 12, 2], "texture": "#0"},
+				"up": {"uv": [10, 4, 6, 2], "texture": "#0"},
+				"down": {"uv": [8, 6, 4, 8], "texture": "#0"}
+			}
+		},
+		{
+			"from": [1, 3, 5],
+			"to": [4, 9, 11],
+			"rotation": {"angle": 0, "axis": "y", "origin": [2, 3, 5]},
+			"faces": {
+				"north": {"uv": [0, 8, 1.5, 11], "texture": "#0"},
+				"east": {"uv": [0, 0, 3, 3], "texture": "#0"},
+				"south": {"uv": [1.5, 8, 3, 11], "texture": "#0"},
+				"west": {"uv": [0, 3, 3, 6], "texture": "#0"},
+				"up": {"uv": [4.5, 11, 3, 8], "texture": "#0"},
+				"down": {"uv": [9.5, 4, 8, 7], "texture": "#0"}
+			}
+		},
+		{
+			"from": [12, 3, 5],
+			"to": [15, 9, 11],
+			"rotation": {"angle": 0, "axis": "y", "origin": [13, 3, 5]},
+			"faces": {
+				"north": {"uv": [4.5, 8, 6, 11], "texture": "#0"},
+				"east": {"uv": [3, 0, 6, 3], "texture": "#0"},
+				"south": {"uv": [6, 8, 7.5, 11], "texture": "#0"},
+				"west": {"uv": [3, 3, 6, 6], "texture": "#0"},
+				"up": {"uv": [9.5, 10, 8, 7], "texture": "#0"},
+				"down": {"uv": [11, 4, 9.5, 7], "texture": "#0"}
+			}
+		},
+		{
+			"from": [6, 0, 6],
+			"to": [10, 1, 10],
+			"rotation": {"angle": 0, "axis": "y", "origin": [6, 0, 6]},
+			"faces": {
+				"north": {"uv": [10, 3.5, 12, 4], "texture": "#0"},
+				"east": {"uv": [1, 11, 3, 11.5], "texture": "#0"},
+				"south": {"uv": [11, 2, 13, 2.5], "texture": "#0"},
+				"west": {"uv": [11, 2.5, 13, 3], "texture": "#0"},
+				"up": {"uv": [8, 6, 6, 4], "texture": "#0"},
+				"down": {"uv": [11.5, 7, 9.5, 9], "texture": "#0"}
+			}
+		}
+	]
+}
