@@ -51,6 +51,7 @@ public class WeaponHudService {
         put("crusty_chunks", "radar_spear_missile_hardpoint", "MSL-R");
         put("crusty_chunks", "fire_spear_missile_hardpoint", "MSL-F");
         put("crusty_chunks", "seeker_spear_missile_hardpoint", "MSL-K");
+        put("crusty_chunks", "empty_missile_hardpoint", "MSL-E");
 
         put("crusty_chunks", "gas_bomb", "GAS");
         put("crusty_chunks", "small_bomb", "BMB-S");
