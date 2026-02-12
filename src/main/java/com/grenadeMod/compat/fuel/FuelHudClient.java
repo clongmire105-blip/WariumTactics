@@ -35,6 +35,7 @@ public class FuelHudClient {
     // Default HUD color (ARGB). Can be overridden per vehicle control node via HudColor.
     private static final int DEFAULT_HUD_COLOR = 0xFF55FF55;
     private static int hudColor = DEFAULT_HUD_COLOR;
+    private static boolean hudEnabled = true;
 
     private static long lastRequestGameTime = -9999;
     private static long lastWeaponReqGameTime = -9999;
@@ -70,11 +71,14 @@ public class FuelHudClient {
                 } else {
                     hudColor = DEFAULT_HUD_COLOR;
                 }
+                hudEnabled = !tag.contains("HudEnabled") || tag.getBoolean("HudEnabled");
             } else {
                 hudColor = DEFAULT_HUD_COLOR;
+                hudEnabled = true;
             }
         } catch (Throwable ignored) {
             hudColor = DEFAULT_HUD_COLOR;
+            hudEnabled = true;
         }
 
         // Update local telemetry estimates (Milestone 1)
@@ -105,7 +109,7 @@ public class FuelHudClient {
 
         Player player = mc.player;
         BlockPos controlPos = findControlPosIfSeated(mc, player);
-        if (controlPos == null) return;
+        if (controlPos == null || !hudEnabled) return;
 
         GuiGraphics gg = event.getGuiGraphics();
         Font font = mc.font;
