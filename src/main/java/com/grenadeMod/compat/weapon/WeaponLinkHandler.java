@@ -28,15 +28,34 @@ public class WeaponLinkHandler {
     // 10 channels: 0..9
     private static final int CHANNELS = 10;
 
+    private static final Set<String> MISSILE_HARDPOINT_PATHS = Set.of(
+            "empty_missile_hardpoint",
+            "strike_spear_missile_hardpoint",
+            "radar_spear_missile_hardpoint",
+            "fire_spear_missile_hardpoint",
+            "seeker_spear_missile_hardpoint"
+    );
+
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         return key != null && key.equals(id);
     }
 
+    private static ResourceLocation blockId(Level level, BlockPos pos) {
+        return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+    }
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
         return WeaponHudServiceHasId(id);
+    }
+
+    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && "ordinance_core".equals(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -44,6 +63,11 @@ public class WeaponLinkHandler {
         // Simple: accept any crusty_chunks id that WeaponHudService abbreviates.
         // (prevents linking non-weapons)
         return com.grenadeMod.compat.weapon.WeaponHudServiceReflection.hasAbbrev(id);
+    }
+
+    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
     @SubscribeEvent
@@ -60,16 +84,35 @@ public class WeaponLinkHandler {
         // Only operate on whitelisted weapons
         if (!isWhitelistedWeapon(level, pos)) return;
 
+        boolean isHardpoint = isMissileHardpoint(level, pos);
+        boolean sneaking = player.isShiftKeyDown();
+
         CompoundTag tag = be.getPersistentData();
 
         // Linking mode: valkyrien_warium:linker (wrench in linking mode)
         if (isItem(held, LINKER_ID)) {
+            // Hardpoints can only be linked while sneaking.
+            if (isHardpoint && !sneaking) return;
+
             CompoundTag it = held.getTag();
             if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return;
 
             BlockPos control = BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
             tag.putLong("WeaponControlPos", control.asLong());
             if (!tag.contains("WeaponHudChannel")) tag.putInt("WeaponHudChannel", 0);
+            if (isHardpoint) {
+                int hardpointChannel = tag.getInt("WeaponHudChannel");
+                tag.putDouble("Channel", hardpointChannel);
+                tag.putDouble("WeaponChannel", hardpointChannel);
+            }
+
+            // Hardpoint trigger logic reads linker-style ControlX/Y/Z from persistent data.
+            // Write these explicitly so link behavior is deterministic when we gate actions to sneak-right-click.
+            if (isHardpoint) {
+                tag.putDouble("ControlX", control.getX());
+                tag.putDouble("ControlY", control.getY());
+                tag.putDouble("ControlZ", control.getZ());
+            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -77,15 +120,31 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-            // do NOT cancel: base WariumVS linking remains untouched.
+
+            // For hardpoints we handle the full link write ourselves.
+            if (isHardpoint) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+            }
+
+            // do NOT cancel non-hardpoint links: base WariumVS linking remains untouched.
             return;
         }
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
+            // Hardpoints can only change channel while sneaking.
+            if (isHardpoint && !sneaking) return;
+
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
+
+            // Keep ordinance core trigger channel in sync with our HUD channel.
+            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
+            if (isOrdinanceCore(level, pos)) {
+                tag.putInt("Channel", next);
+            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
