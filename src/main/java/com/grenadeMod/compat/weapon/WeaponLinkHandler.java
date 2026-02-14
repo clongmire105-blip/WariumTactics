@@ -58,8 +58,7 @@ public class WeaponLinkHandler {
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
-        if (id == null) return false;
-        return WeaponHudServiceHasId(id);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
