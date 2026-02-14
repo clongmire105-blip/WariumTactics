@@ -95,6 +95,19 @@ public class WeaponLinkHandler {
             BlockPos control = BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
             tag.putLong("WeaponControlPos", control.asLong());
             if (!tag.contains("WeaponHudChannel")) tag.putInt("WeaponHudChannel", 0);
+            if (isHardpoint) {
+                int hardpointChannel = tag.getInt("WeaponHudChannel");
+                tag.putDouble("Channel", hardpointChannel);
+                tag.putDouble("WeaponChannel", hardpointChannel);
+            }
+
+            // Hardpoint trigger logic reads linker-style ControlX/Y/Z from persistent data.
+            // Write these explicitly so link behavior is deterministic when we gate actions to sneak-right-click.
+            if (isHardpoint) {
+                tag.putDouble("ControlX", control.getX());
+                tag.putDouble("ControlY", control.getY());
+                tag.putDouble("ControlZ", control.getZ());
+            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -102,7 +115,14 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-            // do NOT cancel: base WariumVS linking remains untouched.
+
+            // For hardpoints we handle the full link write ourselves.
+            if (isHardpoint) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+            }
+
+            // do NOT cancel non-hardpoint links: base WariumVS linking remains untouched.
             return;
         }
 
