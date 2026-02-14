@@ -53,8 +53,7 @@ public class WeaponLinkHandler {
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
-        if (id == null) return false;
-        return WeaponHudServiceHasId(id);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -132,7 +131,6 @@ public class WeaponLinkHandler {
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
-            tag.putInt("WeaponHudChannel", next);
 
             // Keep hardpoint trigger channel in sync with HUD channel.
             // Different downstream readers use either Channel or WeaponChannel and may read doubles.
@@ -146,7 +144,7 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            // Cancel only for weapons, to avoid side effects.
+            // Cancel only for our explicit channel-management targets.
             e.setCanceled(true);
             e.setCancellationResult(InteractionResult.SUCCESS);
         }
