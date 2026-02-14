@@ -28,15 +28,34 @@ public class WeaponLinkHandler {
     // 10 channels: 0..9
     private static final int CHANNELS = 10;
 
+    private static final Set<String> MISSILE_HARDPOINT_PATHS = Set.of(
+            "empty_missile_hardpoint",
+            "strike_spear_missile_hardpoint",
+            "radar_spear_missile_hardpoint",
+            "fire_spear_missile_hardpoint",
+            "seeker_spear_missile_hardpoint"
+    );
+
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         return key != null && key.equals(id);
     }
 
+    private static ResourceLocation blockId(Level level, BlockPos pos) {
+        return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+    }
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
+        ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
         return WeaponHudServiceHasId(id);
+    }
+
+    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && "ordinance_core".equals(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -60,16 +79,38 @@ public class WeaponLinkHandler {
         // Only operate on whitelisted weapons
         if (!isWhitelistedWeapon(level, pos)) return;
 
+        ResourceLocation targetBlockId = blockId(level, pos);
+        boolean isHardpoint = targetBlockId != null
+                && "crusty_chunks".equals(targetBlockId.getNamespace())
+                && MISSILE_HARDPOINT_PATHS.contains(targetBlockId.getPath());
+        boolean sneaking = player.isShiftKeyDown();
+
         CompoundTag tag = be.getPersistentData();
 
         // Linking mode: valkyrien_warium:linker (wrench in linking mode)
         if (isItem(held, LINKER_ID)) {
+            // Hardpoints can only be linked while sneaking.
+            if (isHardpoint && !sneaking) return;
+
             CompoundTag it = held.getTag();
             if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return;
 
             BlockPos control = BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
             tag.putLong("WeaponControlPos", control.asLong());
             if (!tag.contains("WeaponHudChannel")) tag.putInt("WeaponHudChannel", 0);
+            if (isHardpoint) {
+                int hardpointChannel = tag.getInt("WeaponHudChannel");
+                tag.putDouble("Channel", hardpointChannel);
+                tag.putDouble("WeaponChannel", hardpointChannel);
+            }
+
+            // Hardpoint trigger logic reads linker-style ControlX/Y/Z from persistent data.
+            // Write these explicitly so link behavior is deterministic when we gate actions to sneak-right-click.
+            if (isHardpoint) {
+                tag.putDouble("ControlX", control.getX());
+                tag.putDouble("ControlY", control.getY());
+                tag.putDouble("ControlZ", control.getZ());
+            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -77,15 +118,57 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-            // do NOT cancel: base WariumVS linking remains untouched.
+
+            // For hardpoints we handle the full link write ourselves.
+            if (isHardpoint) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+            }
+
+            // do NOT cancel non-hardpoint links: base WariumVS linking remains untouched.
             return;
         }
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
+            if (isHardpoint) {
+                if (sneaking) {
+                    int triggerCh = (int) Math.floor(tag.getDouble("Channel"));
+                    int nextTrigger = (triggerCh + 1) % CHANNELS;
+                    tag.putDouble("Channel", nextTrigger);
+                    tag.putDouble("WeaponChannel", nextTrigger);
+                    // Trigger is edge-detected by hardpoint tick logic; reset to avoid stale high values after channel switch.
+                    tag.putDouble("Trigger", 0);
+
+                    if (player instanceof ServerPlayer sp) {
+                        sp.displayClientMessage(Component.literal("Hardpoint Trigger Channel: " + nextTrigger).withStyle(ChatFormatting.GOLD), true);
+                    }
+                } else {
+                    int hudCh = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
+                    int nextHud = (hudCh + 1) % CHANNELS;
+                    tag.putInt("WeaponHudChannel", nextHud);
+
+                    if (player instanceof ServerPlayer sp) {
+                        sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + nextHud).withStyle(ChatFormatting.YELLOW), true);
+                    }
+                }
+
+                be.setChanged();
+                level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+                return;
+            }
+
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
+
+            // Keep ordinance trigger channel in sync with our HUD channel.
+            if (isOrdinanceCore(level, pos)) {
+                tag.putDouble("Channel", next);
+                tag.putDouble("WeaponChannel", next);
+            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
