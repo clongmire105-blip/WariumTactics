@@ -45,17 +45,16 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
+
+    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
         return WeaponHudServiceHasId(id);
-    }
-
-    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
-        return id != null
-                && "crusty_chunks".equals(id.getNamespace())
-                && "ordinance_core".equals(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -128,18 +127,17 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
-            // Hardpoints can only change channel while sneaking.
-            if (isHardpoint && !sneaking) return;
+            // Only missile hardpoints should respond, and only on sneak-right-click.
+            if (!isHardpoint || !sneaking) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
 
-            // Keep ordinance core trigger channel in sync with our HUD channel.
-            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
-            if (isOrdinanceCore(level, pos)) {
-                tag.putInt("Channel", next);
-            }
+            // Keep hardpoint trigger channel in sync with HUD channel.
+            // Different downstream readers use either Channel or WeaponChannel and may read doubles.
+            tag.putDouble("Channel", next);
+            tag.putDouble("WeaponChannel", next);
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
