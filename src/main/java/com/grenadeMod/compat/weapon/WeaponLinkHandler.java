@@ -52,7 +52,7 @@ public class WeaponLinkHandler {
     }
 
     private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
         return id != null
                 && "crusty_chunks".equals(id.getNamespace())
                 && "ordinance_core".equals(id.getPath());
@@ -79,10 +79,7 @@ public class WeaponLinkHandler {
         // Only operate on whitelisted weapons
         if (!isWhitelistedWeapon(level, pos)) return;
 
-        ResourceLocation targetBlockId = blockId(level, pos);
-        boolean isHardpoint = targetBlockId != null
-                && "crusty_chunks".equals(targetBlockId.getNamespace())
-                && MISSILE_HARDPOINT_PATHS.contains(targetBlockId.getPath());
+        boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
 
         CompoundTag tag = be.getPersistentData();
@@ -138,13 +135,10 @@ public class WeaponLinkHandler {
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
 
-            // Keep ordinance/missile trigger channel in sync with our HUD channel.
-            // Different Warium blocks/procedures may read either "Channel" or "WeaponChannel".
-            if (isOrdinanceCore(level, pos) || isHardpoint) {
-                tag.putDouble("Channel", next);
-                tag.putDouble("WeaponChannel", next);
-                // Trigger is edge-detected by hardpoint tick logic; reset to avoid stale high values after channel switch.
-                tag.putDouble("Trigger", 0);
+            // Keep ordinance core trigger channel in sync with our HUD channel.
+            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
+            if (isOrdinanceCore(level, pos)) {
+                tag.putInt("Channel", next);
             }
 
             be.setChanged();
