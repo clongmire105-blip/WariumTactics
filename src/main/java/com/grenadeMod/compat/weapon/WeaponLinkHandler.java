@@ -62,8 +62,14 @@ public class WeaponLinkHandler {
         return WeaponHudServiceHasId(id);
     }
 
-    // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
-    private static boolean WeaponHudServiceHasId(ResourceLocation id) {
+    private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        if (id == null) return false;
+        return isHudWhitelistedWeaponId(id);
+    }
+
+    // Weapon HUD whitelist must remain broad (all supported HUD weapons), not missile-only.
+    private static boolean isHudWhitelistedWeaponId(ResourceLocation id) {
         // Simple: accept any crusty_chunks id that WeaponHudService abbreviates.
         // (prevents linking non-weapons)
         return com.grenadeMod.compat.weapon.WeaponHudServiceReflection.hasAbbrev(id);
