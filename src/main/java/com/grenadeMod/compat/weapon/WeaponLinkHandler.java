@@ -45,17 +45,24 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
+
+    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
+
+
+    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && "ordinance_core".equals(id.getPath());
+    }
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
         return WeaponHudServiceHasId(id);
-    }
-
-    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
-        return id != null
-                && "crusty_chunks".equals(id.getNamespace())
-                && "ordinance_core".equals(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -128,18 +135,20 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
-            // Hardpoints can only change channel while sneaking.
+            boolean isOrdinanceCore = isOrdinanceCore(level, pos);
+
+            // Hardpoints: only sneak-right-click should cycle.
+            // Ordinance core: allow normal right-click to keep original trigger-channel workflow.
             if (isHardpoint && !sneaking) return;
+            if (!isHardpoint && !isOrdinanceCore) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
-            tag.putInt("WeaponHudChannel", next);
 
-            // Keep ordinance core trigger channel in sync with our HUD channel.
-            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
-            if (isOrdinanceCore(level, pos)) {
-                tag.putInt("Channel", next);
-            }
+            // Keep HUD and trigger channels synchronized for both supported weapon types.
+            tag.putInt("WeaponHudChannel", next);
+            tag.putInt("Channel", next);
+            tag.putDouble("WeaponChannel", next);
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -148,7 +157,7 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            // Cancel only for weapons, to avoid side effects.
+            // Cancel only for our explicit channel-management targets.
             e.setCanceled(true);
             e.setCancellationResult(InteractionResult.SUCCESS);
         }
