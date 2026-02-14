@@ -51,18 +51,9 @@ public class WeaponLinkHandler {
         return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
-
-    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
-        return id != null
-                && "crusty_chunks".equals(id.getNamespace())
-                && "ordinance_core".equals(id.getPath());
-    }
-
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
-        if (id == null) return false;
-        return WeaponHudServiceHasId(id);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -135,19 +126,15 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
-            boolean isOrdinanceCore = isOrdinanceCore(level, pos);
-
-            // Hardpoints: only sneak-right-click should cycle.
-            // Ordinance core: allow normal right-click to keep original trigger-channel workflow.
-            if (isHardpoint && !sneaking) return;
-            if (!isHardpoint && !isOrdinanceCore) return;
+            // Only missile hardpoints should respond, and only on sneak-right-click.
+            if (!isHardpoint || !sneaking) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
 
-            // Keep HUD and trigger channels synchronized for both supported weapon types.
-            tag.putInt("WeaponHudChannel", next);
-            tag.putInt("Channel", next);
+            // Keep hardpoint trigger channel in sync with HUD channel.
+            // Different downstream readers use either Channel or WeaponChannel and may read doubles.
+            tag.putDouble("Channel", next);
             tag.putDouble("WeaponChannel", next);
 
             be.setChanged();
