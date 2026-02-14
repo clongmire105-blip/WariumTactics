@@ -52,7 +52,7 @@ public class WeaponLinkHandler {
     }
 
     private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
         return id != null
                 && "crusty_chunks".equals(id.getNamespace())
                 && "ordinance_core".equals(id.getPath());
@@ -79,10 +79,7 @@ public class WeaponLinkHandler {
         // Only operate on whitelisted weapons
         if (!isWhitelistedWeapon(level, pos)) return;
 
-        ResourceLocation targetBlockId = blockId(level, pos);
-        boolean isHardpoint = targetBlockId != null
-                && "crusty_chunks".equals(targetBlockId.getNamespace())
-                && MISSILE_HARDPOINT_PATHS.contains(targetBlockId.getPath());
+        boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
 
         CompoundTag tag = be.getPersistentData();
@@ -131,46 +128,17 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
-            if (isHardpoint) {
-                if (sneaking) {
-                    int hudCh = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
-                    int next = (hudCh + 1) % CHANNELS;
-
-                    // Shift+right-click on spear hardpoints: keep HUD and trigger channels in lockstep.
-                    tag.putInt("WeaponHudChannel", next);
-                    tag.putDouble("Channel", next);
-                    tag.putDouble("WeaponChannel", next);
-                    // Trigger is edge-detected by hardpoint tick logic; reset to avoid stale high values after channel switch.
-                    tag.putDouble("Trigger", 0);
-
-                    if (player instanceof ServerPlayer sp) {
-                        sp.displayClientMessage(Component.literal("Hardpoint CH/HUD: " + next).withStyle(ChatFormatting.GOLD), true);
-                    }
-                } else {
-                    int hudCh = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
-                    int nextHud = (hudCh + 1) % CHANNELS;
-                    tag.putInt("WeaponHudChannel", nextHud);
-
-                    if (player instanceof ServerPlayer sp) {
-                        sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + nextHud).withStyle(ChatFormatting.YELLOW), true);
-                    }
-                }
-
-                be.setChanged();
-                level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-                return;
-            }
+            // Hardpoints can only change channel while sneaking.
+            if (isHardpoint && !sneaking) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
 
-            // Keep ordinance trigger channel in sync with our HUD channel.
+            // Keep ordinance core trigger channel in sync with our HUD channel.
+            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
             if (isOrdinanceCore(level, pos)) {
-                tag.putDouble("Channel", next);
-                tag.putDouble("WeaponChannel", next);
+                tag.putInt("Channel", next);
             }
 
             be.setChanged();
