@@ -51,6 +51,15 @@ public class WeaponLinkHandler {
         return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
+    private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
+
+    private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null && "crusty_chunks".equals(id.getNamespace()) && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
@@ -128,27 +137,16 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter (wrench config)
         if (isItem(held, CONTROL_SHIFTER_ID)) {
+            // Only missile hardpoints should respond, and only on sneak-right-click.
+            if (!isHardpoint || !sneaking) return;
+
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
 
-            if (isHardpoint) {
-                // Hardpoints are custom-handled: require sneak and keep trigger + HUD fully in sync.
-                if (!sneaking) return;
-                tag.putInt("WeaponHudChannel", next);
-                tag.putInt("Channel", next);
-                tag.putDouble("WeaponChannel", next);
-
-                be.setChanged();
-                level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
-
-                if (player instanceof ServerPlayer sp) {
-                    sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
-                }
-
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-                return;
-            }
+            // Keep hardpoint trigger channel in sync with HUD channel.
+            // Different downstream readers use either Channel or WeaponChannel and may read doubles.
+            tag.putDouble("Channel", next);
+            tag.putDouble("WeaponChannel", next);
 
             // Non-hardpoints: only update WeaponHudChannel and do NOT cancel,
             // so base linker/trigger behavior remains untouched.
@@ -159,6 +157,10 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
+
+            // Cancel only for our explicit channel-management targets.
+            e.setCanceled(true);
+            e.setCancellationResult(InteractionResult.SUCCESS);
         }
     }
 }
