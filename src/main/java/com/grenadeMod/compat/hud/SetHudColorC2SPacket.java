@@ -17,22 +17,19 @@ public class SetHudColorC2SPacket {
 
     private final BlockPos controlPos;
     private final int argb;
-    private final boolean hudEnabled;
 
-    public SetHudColorC2SPacket(BlockPos controlPos, int argb, boolean hudEnabled) {
+    public SetHudColorC2SPacket(BlockPos controlPos, int argb) {
         this.controlPos = controlPos;
         this.argb = argb;
-        this.hudEnabled = hudEnabled;
     }
 
     public static void encode(SetHudColorC2SPacket msg, FriendlyByteBuf buf) {
         buf.writeBlockPos(msg.controlPos);
         buf.writeInt(msg.argb);
-        buf.writeBoolean(msg.hudEnabled);
     }
 
     public static SetHudColorC2SPacket decode(FriendlyByteBuf buf) {
-        return new SetHudColorC2SPacket(buf.readBlockPos(), buf.readInt(), buf.readBoolean());
+        return new SetHudColorC2SPacket(buf.readBlockPos(), buf.readInt());
     }
 
     public static void handle(SetHudColorC2SPacket msg, java.util.function.Supplier<NetworkEvent.Context> ctx) {
@@ -66,7 +63,6 @@ public class SetHudColorC2SPacket {
             if ((argb >>> 24) == 0) argb = (0xFF << 24) | (argb & 0x00FFFFFF);
 
             be.getPersistentData().putInt("HudColor", argb);
-            be.getPersistentData().putBoolean("HudEnabled", msg.hudEnabled);
             be.setChanged();
             level.sendBlockUpdated(msg.controlPos, level.getBlockState(msg.controlPos), level.getBlockState(msg.controlPos), 3);
         });

@@ -45,6 +45,8 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
+    
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
@@ -63,11 +65,6 @@ public class WeaponLinkHandler {
         // Simple: accept any crusty_chunks id that WeaponHudService abbreviates.
         // (prevents linking non-weapons)
         return com.grenadeMod.compat.weapon.WeaponHudServiceReflection.hasAbbrev(id);
-    }
-
-    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
-        return id != null && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
     @SubscribeEvent
@@ -100,19 +97,6 @@ public class WeaponLinkHandler {
             BlockPos control = BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
             tag.putLong("WeaponControlPos", control.asLong());
             if (!tag.contains("WeaponHudChannel")) tag.putInt("WeaponHudChannel", 0);
-            if (isHardpoint) {
-                int hardpointChannel = tag.getInt("WeaponHudChannel");
-                tag.putDouble("Channel", hardpointChannel);
-                tag.putDouble("WeaponChannel", hardpointChannel);
-            }
-
-            // Hardpoint trigger logic reads linker-style ControlX/Y/Z from persistent data.
-            // Write these explicitly so link behavior is deterministic when we gate actions to sneak-right-click.
-            if (isHardpoint) {
-                tag.putDouble("ControlX", control.getX());
-                tag.putDouble("ControlY", control.getY());
-                tag.putDouble("ControlZ", control.getZ());
-            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -120,14 +104,7 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-
-            // For hardpoints we handle the full link write ourselves.
-            if (isHardpoint) {
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-            }
-
-            // do NOT cancel non-hardpoint links: base WariumVS linking remains untouched.
+            // do NOT cancel: base WariumVS linking remains untouched.
             return;
         }
 
