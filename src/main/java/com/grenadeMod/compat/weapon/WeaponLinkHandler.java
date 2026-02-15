@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -75,6 +76,8 @@ public class WeaponLinkHandler {
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock e) {
+        if (e.getHand() != InteractionHand.MAIN_HAND) return;
+
         Level level = e.getLevel();
         if (level.isClientSide) return;
 
@@ -90,6 +93,12 @@ public class WeaponLinkHandler {
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
         boolean shipAtPos = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos);
+
+        // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
+        // This prevents ship-mounted weapons from losing their normal firing behavior.
+        if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
+            return;
+        }
 
         CompoundTag tag = be.getPersistentData();
 
@@ -124,11 +133,9 @@ public class WeaponLinkHandler {
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
 
-            // Keep trigger channel in sync where needed.
-            // - missile hardpoints: required by this custom linking path
-            // - ordinance core: existing behavior
-            // - VS ship-mounted weapons: ensure firing channel is written even if base handler misses it
-            if (isHardpoint || isOrdinanceCore(level, pos) || shipAtPos) {
+            // Keep ordinance core trigger channel in sync with our HUD channel.
+            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
+            if (isHardpoint || isOrdinanceCore(level, pos)) {
                 tag.putInt("Channel", next);
             }
 
