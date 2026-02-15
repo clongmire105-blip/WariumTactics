@@ -45,19 +45,17 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
-    
+    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
         return WeaponHudServiceHasId(id);
-    }
-
-    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
-        return id != null
-                && "crusty_chunks".equals(id.getNamespace())
-                && "ordinance_core".equals(id.getPath());
     }
 
     // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
@@ -96,7 +94,14 @@ public class WeaponLinkHandler {
 
             BlockPos control = BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
             tag.putLong("WeaponControlPos", control.asLong());
+
+            // Keep native WariumVS linking fields populated so trigger channels can fire these blocks.
+            tag.putDouble("ControlX", control.getX());
+            tag.putDouble("ControlY", control.getY());
+            tag.putDouble("ControlZ", control.getZ());
+
             if (!tag.contains("WeaponHudChannel")) tag.putInt("WeaponHudChannel", 0);
+            if (!tag.contains("Channel")) tag.putInt("Channel", tag.getInt("WeaponHudChannel"));
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -117,11 +122,9 @@ public class WeaponLinkHandler {
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
 
-            // Keep ordinance core trigger channel in sync with our HUD channel.
-            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
-            if (isOrdinanceCore(level, pos)) {
-                tag.putInt("Channel", next);
-            }
+            // Keep trigger channel in sync with HUD channel for all weapon blocks.
+            // WariumVS control trigger logic reads "Channel" from block-entity persistent data.
+            tag.putInt("Channel", next);
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
@@ -130,9 +133,12 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            // Cancel only for weapons, to avoid side effects.
-            e.setCanceled(true);
-            e.setCancellationResult(InteractionResult.SUCCESS);
+            // Let base Warium handling proceed for non-hardpoint weapons (important for VS-assembled ships).
+            // Only consume this click for missile hardpoints where we intentionally own shift-link behavior.
+            if (isHardpoint) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+            }
         }
     }
 }
