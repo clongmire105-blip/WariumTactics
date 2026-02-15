@@ -45,7 +45,12 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
-    
+    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
@@ -119,7 +124,7 @@ public class WeaponLinkHandler {
 
             // Keep ordinance core trigger channel in sync with our HUD channel.
             // Warium trigger/linker systems read "Channel" on block-entity persistent data.
-            if (isOrdinanceCore(level, pos)) {
+            if (isHardpoint || isOrdinanceCore(level, pos)) {
                 tag.putInt("Channel", next);
             }
 
