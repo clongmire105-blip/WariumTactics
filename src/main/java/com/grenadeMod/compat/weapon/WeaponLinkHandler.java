@@ -92,6 +92,7 @@ public class WeaponLinkHandler {
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
+        boolean shipAtPos = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos);
 
         // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
         // This prevents ship-mounted weapons from losing their normal firing behavior.
