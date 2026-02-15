@@ -1,5 +1,6 @@
 package com.grenadeMod.compat.weapon;
 
+import com.grenadeMod.compat.ValkyrienSkiesHelper;
 import com.grenadeMod.grenadeMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -92,6 +93,11 @@ public class WeaponLinkHandler {
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
 
+        // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
+        // This prevents ship-mounted weapons from losing their normal firing behavior.
+        if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
+            return;
+        }
 
         CompoundTag tag = be.getPersistentData();
 
