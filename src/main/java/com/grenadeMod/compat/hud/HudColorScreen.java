@@ -21,9 +21,11 @@ public class HudColorScreen extends Screen {
     private final BlockPos controlPos;
     private EditBox input;
     private Button done;
+    private Button hudEnabledToggle;
 
     private int parsedColor = 0xFF55FF55; // fallback
     private boolean valid = true;
+    private boolean hudEnabled = true;
 
     public HudColorScreen(BlockPos controlPos) {
         super(Component.literal("HUD Color"));
@@ -43,9 +45,14 @@ public class HudColorScreen extends Screen {
             var mc = Minecraft.getInstance();
             if (mc.level != null) {
                 var be = mc.level.getBlockEntity(controlPos);
-                if (be != null && be.getPersistentData().contains("HudColor")) {
-                    int argb = be.getPersistentData().getInt("HudColor");
-                    prefill = String.format("#%06X", (argb & 0x00FFFFFF));
+                if (be != null) {
+                    if (be.getPersistentData().contains("HudColor")) {
+                        int argb = be.getPersistentData().getInt("HudColor");
+                        prefill = String.format("#%06X", (argb & 0x00FFFFFF));
+                    }
+                    if (be.getPersistentData().contains("HudEnabled")) {
+                        hudEnabled = be.getPersistentData().getBoolean("HudEnabled");
+                    }
                 }
             }
         } catch (Throwable ignored) {
@@ -65,11 +72,16 @@ public class HudColorScreen extends Screen {
         int btnW = 70;
         this.done = Button.builder(Component.translatable("gui.done"), b -> {
             trySend();
-        }).bounds((w / 2) - btnW - 5, y + 28, btnW, 20).build();
+        }).bounds((w / 2) - btnW - 5, y + 52, btnW, 20).build();
         this.addRenderableWidget(this.done);
 
         this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> this.onClose())
-                .bounds((w / 2) + 5, y + 28, btnW, 20).build());
+                .bounds((w / 2) + 5, y + 52, btnW, 20).build());
+
+        this.hudEnabledToggle = this.addRenderableWidget(Button.builder(hudEnabledLabel(), b -> {
+            this.hudEnabled = !this.hudEnabled;
+            this.hudEnabledToggle.setMessage(hudEnabledLabel());
+        }).bounds((w / 2) - 75, y + 28, 150, 20).build());
 
         this.setFocused(this.input);
 
@@ -91,7 +103,7 @@ public class HudColorScreen extends Screen {
     private void trySend() {
         updateParse();
         if (!valid) return;
-        ModNetworking.INSTANCE.sendToServer(new SetHudColorC2SPacket(controlPos, parsedColor));
+        ModNetworking.INSTANCE.sendToServer(new SetHudColorC2SPacket(controlPos, parsedColor, hudEnabled));
         this.onClose();
     }
 
@@ -126,7 +138,7 @@ public class HudColorScreen extends Screen {
 
         // Panel
         int pw = 260;
-        int ph = 120;
+        int ph = 146;
         int px = (w - pw) / 2;
         int py = (h - ph) / 2 - 10;
         gg.fill(px, py, px + pw, py + ph, 0xCC000000);
@@ -145,12 +157,18 @@ public class HudColorScreen extends Screen {
         // Sample text
         gg.drawString(this.font, Component.literal("HUD SAMPLE"), swatchX + 50, swatchY + 4, valid ? parsedColor : 0xFFFF5555, true);
 
+        gg.drawString(this.font, Component.literal("HUD enabled:"), px + 10, py + 74, 0xFFB0B0B0, false);
+
         // Error
         if (!valid) {
-            gg.drawString(this.font, Component.literal("Invalid color. Example: #55FF55"), px + 10, py + 70, 0xFFFF5555, false);
+            gg.drawString(this.font, Component.literal("Invalid color. Example: #55FF55"), px + 10, py + 92, 0xFFFF5555, false);
         }
 
         super.render(gg, mouseX, mouseY, partialTick);
+    }
+
+    private Component hudEnabledLabel() {
+        return Component.literal("HUD: " + (hudEnabled ? "ON" : "OFF"));
     }
 
     /**
