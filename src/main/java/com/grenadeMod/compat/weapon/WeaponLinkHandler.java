@@ -148,6 +148,9 @@ public class WeaponLinkHandler {
             tag.putDouble("Channel", next);
             tag.putDouble("WeaponChannel", next);
 
+            // Non-hardpoints: only update WeaponHudChannel and do NOT cancel,
+            // so base linker/trigger behavior remains untouched.
+            tag.putInt("WeaponHudChannel", next);
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
 
