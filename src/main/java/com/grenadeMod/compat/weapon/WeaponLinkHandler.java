@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -45,7 +46,12 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
-    
+    private static boolean isMissileHardpoint(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
@@ -69,6 +75,8 @@ public class WeaponLinkHandler {
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock e) {
+        if (e.getHand() != InteractionHand.MAIN_HAND) return;
+
         Level level = e.getLevel();
         if (level.isClientSide) return;
 
@@ -83,6 +91,7 @@ public class WeaponLinkHandler {
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
+
 
         CompoundTag tag = be.getPersistentData();
 
@@ -119,7 +128,7 @@ public class WeaponLinkHandler {
 
             // Keep ordinance core trigger channel in sync with our HUD channel.
             // Warium trigger/linker systems read "Channel" on block-entity persistent data.
-            if (isOrdinanceCore(level, pos)) {
+            if (isHardpoint || isOrdinanceCore(level, pos)) {
                 tag.putInt("Channel", next);
             }
 
@@ -130,9 +139,12 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            // Cancel only for weapons, to avoid side effects.
-            e.setCanceled(true);
-            e.setCancellationResult(InteractionResult.SUCCESS);
+            // Let base Warium handling proceed for non-hardpoint weapons (important for VS-assembled ships).
+            // Only consume this click for missile hardpoints where we intentionally own shift-link behavior.
+            if (isHardpoint) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+            }
         }
     }
 }
