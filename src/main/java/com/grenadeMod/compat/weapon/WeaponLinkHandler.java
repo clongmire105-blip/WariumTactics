@@ -93,6 +93,7 @@ public class WeaponLinkHandler {
         if (!isWhitelistedWeapon(level, pos)) return;
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
+        boolean isOrdinanceCore = isOrdinanceCore(level, pos);
         boolean sneaking = player.isShiftKeyDown();
 
         // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
