@@ -55,14 +55,6 @@ public class WeaponLinkHandler {
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
-
-    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
-        return id != null
-                && "crusty_chunks".equals(id.getNamespace())
-                && "ordinance_core".equals(id.getPath());
-    }
-
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         return id != null && WeaponHudService.hasAbbrev(id);
@@ -137,11 +129,6 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-
-            if (isOrdinanceCore) {
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-            }
             return;
         }
 
@@ -168,7 +155,7 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            if (isHardpoint || isOrdinanceCore) {
+            if (isHardpoint) {
                 e.setCanceled(true);
                 e.setCancellationResult(InteractionResult.SUCCESS);
             }
