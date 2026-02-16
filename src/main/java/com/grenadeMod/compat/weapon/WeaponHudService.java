@@ -96,9 +96,43 @@ public class WeaponHudService {
         ABBREV.put(new ResourceLocation(ns, path), abbr);
     }
 
+    public static boolean hasAbbrev(ResourceLocation id) {
+        return ABBREV.containsKey(id);
+    }
+
     public static List<String> buildWeaponLines(ServerLevel level, BlockPos controlPos, int channel) {
         List<String> out = new ArrayList<>();
 
+        Set<BlockPos> linked = WeaponHudLinkSavedData.get(level).getLinkedWeapons(controlPos, channel);
+        if (!linked.isEmpty()) {
+            List<BlockPos> sorted = new ArrayList<>(linked);
+            sorted.sort(Comparator.comparingLong(p -> p.distSqr(controlPos)));
+
+            for (BlockPos weaponPos : sorted) {
+                BlockEntity be = level.getBlockEntity(weaponPos);
+                if (be == null) continue;
+
+                BlockState state = level.getBlockState(weaponPos);
+                ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+                if (id == null) continue;
+
+                String ab = ABBREV.get(id);
+                if (ab == null) continue;
+
+                CompoundTag tag = be.getPersistentData();
+                if (COOLDOWN_WEAPONS.contains(id)) {
+                    out.add(formatCooldownLine(ab, tag));
+                } else {
+                    out.add(formatAmmoLine(level, be, id, ab));
+                }
+
+                if (out.size() >= 6) return out;
+            }
+
+            return out;
+        }
+
+        // Fallback world scan for older links that predate SavedData migration.
         int rChunks = 2; // ~64 blocks
         for (int cx = -rChunks; cx <= rChunks; cx++) {
             for (int cz = -rChunks; cz <= rChunks; cz++) {
