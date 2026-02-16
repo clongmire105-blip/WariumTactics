@@ -1,36 +1,34 @@
 package com.grenadeMod.compat.weapon;
 
-import com.grenadeMod.compat.ValkyrienSkiesHelper;
 import com.grenadeMod.grenadeMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraft.network.chat.Component;
 
+import java.util.Iterator;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 @Mod.EventBusSubscriber(modid = grenadeMod.MODID)
 public class WeaponLinkHandler {
 
     private static final ResourceLocation LINKER_ID = new ResourceLocation("valkyrien_warium", "linker");
-    private static final ResourceLocation CONTROL_SHIFTER_ID = new ResourceLocation("valkyrien_warium", "control_shifter");
-    private static final ResourceLocation ORDINANCE_CORE_ID = new ResourceLocation("crusty_chunks", "ordinance_core");
-
-    // 10 channels: 0..9
-    private static final int CHANNELS = 10;
+    private static final ResourceLocation MULTI_LINKER_ID = new ResourceLocation("valkyrien_warium", "multi_linker_tool");
 
     private static final Set<String> MISSILE_HARDPOINT_PATHS = Set.of(
             "empty_missile_hardpoint",
@@ -38,15 +36,6 @@ public class WeaponLinkHandler {
             "radar_spear_missile_hardpoint",
             "fire_spear_missile_hardpoint",
             "seeker_spear_missile_hardpoint"
-    );
-
-    private static final Set<String> BOMB_WEAPON_PATHS = Set.of(
-            "gas_bomb",
-            "small_bomb",
-            "cluster_of_bombs",
-            "fission_bomb",
-            "fusion_bomb",
-            "redstone_tnt"
     );
 
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
@@ -58,16 +47,12 @@ public class WeaponLinkHandler {
         return ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
     }
 
+    @SuppressWarnings("unused")
     private static boolean isMissileHardpoint(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         return id != null
                 && "crusty_chunks".equals(id.getNamespace())
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
-    }
-
-    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
-        return ORDINANCE_CORE_ID.equals(id);
     }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
@@ -78,20 +63,34 @@ public class WeaponLinkHandler {
     private static BlockPos readSelectedControlPos(ItemStack held) {
         CompoundTag it = held.getTag();
         if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return null;
-
         return BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
     }
 
-    private static BlockPos readControlPos(CompoundTag tag) {
-        if (tag.contains("WeaponControlPos")) return BlockPos.of(tag.getLong("WeaponControlPos"));
-        if (tag.contains("ControlPos")) return BlockPos.of(tag.getLong("ControlPos"));
-        if (tag.contains("ControlX") && tag.contains("ControlY") && tag.contains("ControlZ")) {
-            return BlockPos.containing(tag.getDouble("ControlX"), tag.getDouble("ControlY"), tag.getDouble("ControlZ"));
-        }
-        return null;
+    /**
+     * We intentionally do NOT write to Warium / WariumVS weapon state.
+     * We only READ the weapon's configured channel ("Channel" / "WeaponChannel") and store
+     * our HUD link mapping in SavedData.
+     */
+    private static int readNativeChannel(CompoundTag tag) {
+        int ch = 0;
+        try {
+            if (tag.contains("Channel")) ch = (int) Math.floor(tag.getDouble("Channel"));
+            else if (tag.contains("WeaponChannel")) ch = (int) Math.floor(tag.getDouble("WeaponChannel"));
+        } catch (Throwable ignored) { }
+        if (ch < 0) return 0;
+        if (ch > 9) return 9;
+        return ch;
     }
 
-    @SubscribeEvent
+    private record PendingLink(ResourceLocation dim, long fireTick, BlockPos controlPos, BlockPos weaponPos, java.util.UUID playerId) {}
+
+    /**
+     * We do NOT cancel the interaction. We just queue a 1-tick-later sync so that
+     * native Valkyrien Warium / WariumVS logic (if any) can complete first.
+     */
+    private static final Queue<PendingLink> PENDING = new ConcurrentLinkedQueue<>();
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock e) {
         if (e.getHand() != InteractionHand.MAIN_HAND) return;
 
@@ -101,99 +100,67 @@ public class WeaponLinkHandler {
         Player player = e.getEntity();
         ItemStack held = e.getItemStack();
         BlockPos pos = e.getPos();
+
         BlockEntity be = level.getBlockEntity(pos);
         if (be == null) return;
 
         // Only operate on whitelisted weapons
         if (!isWhitelistedWeapon(level, pos)) return;
 
-        boolean isHardpoint = isMissileHardpoint(level, pos);
-        boolean isOrdinanceCore = isOrdinanceCore(level, pos);
-        boolean requiresSneak = isHardpoint || isOrdinanceCore;
-        boolean sneaking = player.isShiftKeyDown();
-        boolean usingLinker = isItem(held, LINKER_ID);
-        boolean usingShifter = isItem(held, CONTROL_SHIFTER_ID);
+        boolean usingLinker = isItem(held, LINKER_ID) || isItem(held, MULTI_LINKER_ID);
+        if (!usingLinker) return;
 
-        if (!usingLinker && !usingShifter) {
-            // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
-            if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
-                return;
-            }
-            return;
-        }
+        // Only queue if the linker has a selected control node.
+        BlockPos control = readSelectedControlPos(held);
+        if (control == null) return;
 
-        // On special payload blocks, require sneak and swallow interaction so native config GUI won't open.
-        if (requiresSneak && !sneaking) {
-            e.setCanceled(true);
-            e.setCancellationResult(InteractionResult.SUCCESS);
-            return;
-        }
+        if (!(level instanceof ServerLevel sl)) return;
+        PENDING.add(new PendingLink(sl.dimension().location(), sl.getGameTime() + 1, control, pos, player.getUUID()));
+    }
 
-        CompoundTag tag = be.getPersistentData();
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
 
-        // Linking mode: valkyrien_warium:linker
-        if (isItem(held, LINKER_ID)) {
-            if (requiresSneak && !sneaking) return;
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) return;
 
-            BlockPos control = readSelectedControlPos(held);
-            if (control == null) {
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-                return;
+        Iterator<PendingLink> it = PENDING.iterator();
+        while (it.hasNext()) {
+            PendingLink p = it.next();
+
+            ServerLevel level = server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, p.dim));
+            if (level == null) continue;
+            if (level.getGameTime() < p.fireTick) continue;
+
+            if (!isWhitelistedWeapon(level, p.weaponPos)) {
+                it.remove();
+                continue;
             }
 
-            int channel = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
-
-            tag.putLong("WeaponControlPos", control.asLong());
-            tag.putDouble("ControlX", control.getX());
-            tag.putDouble("ControlY", control.getY());
-            tag.putDouble("ControlZ", control.getZ());
-            tag.putInt("WeaponHudChannel", channel);
-            tag.putInt("Channel", channel);
-
-            be.setChanged();
-            level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
-
-            if (level instanceof ServerLevel sl) {
-                WeaponHudLinkSavedData.get(sl).linkWeapon(control, channel, pos);
+            BlockEntity be = level.getBlockEntity(p.weaponPos);
+            if (be == null) {
+                it.remove();
+                continue;
             }
 
-            if (player instanceof ServerPlayer sp) {
-                sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
-            }
+            // Read (only) the weapon's configured channel.
+            int channel = readNativeChannel(be.getPersistentData());
 
-            e.setCanceled(true);
-            e.setCancellationResult(InteractionResult.SUCCESS);
-            return;
-        }
+            // Store the link only in our SavedData.
+            WeaponHudLinkSavedData links = WeaponHudLinkSavedData.get(level);
+            boolean wasAlreadyLinked = links.getLinkedWeaponsAnyChannel(p.controlPos).contains(p.weaponPos);
+            links.linkWeapon(p.controlPos, channel, p.weaponPos);
 
-        // Config mode: valkyrien_warium:control_shifter
-        if (isItem(held, CONTROL_SHIFTER_ID)) {
-            if (requiresSneak && !sneaking) return;
-
-            int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
-            int next = (ch + 1) % CHANNELS;
-            tag.putInt("WeaponHudChannel", next);
-            tag.putInt("Channel", next);
-
-            be.setChanged();
-            level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
-
-            if (level instanceof ServerLevel sl) {
-                BlockPos control = readControlPos(tag);
-                if (control != null) {
-                    WeaponHudLinkSavedData.get(sl).linkWeapon(control, next, pos);
+            // Match native-style success feedback color.
+            if (!wasAlreadyLinked) {
+                var player = server.getPlayerList().getPlayer(p.playerId);
+                if (player != null) {
+                    player.displayClientMessage(Component.literal("Linked Successfully!").withStyle(ChatFormatting.GREEN), true);
                 }
             }
 
-            if (player instanceof ServerPlayer sp) {
-                sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
-            }
-
-            if (requiresSneak) {
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-            }
+            it.remove();
         }
     }
 }

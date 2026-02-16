@@ -31,6 +31,26 @@ public class WeaponHudLinkSavedData extends SavedData {
                 .getOrDefault(channel, Collections.emptySet());
     }
 
+    public Set<BlockPos> getLinkedWeaponsAnyChannel(BlockPos controlPos) {
+        Map<Integer, Set<BlockPos>> perChannel = links.get(controlPos);
+        if (perChannel == null || perChannel.isEmpty()) return Collections.emptySet();
+
+        Set<BlockPos> out = new HashSet<>();
+        for (Set<BlockPos> weapons : perChannel.values()) {
+            out.addAll(weapons);
+        }
+        return out;
+    }
+
+    /**
+     * Read-only view of the full link map (control -> channel -> weapons).
+     *
+     * Intended for server-side logic that needs to iterate all linked weapons.
+     */
+    public Map<BlockPos, Map<Integer, Set<BlockPos>>> getLinksView() {
+        return Collections.unmodifiableMap(links);
+    }
+
     public void linkWeapon(BlockPos controlPos, int channel, BlockPos weaponPos) {
         Map<Integer, Set<BlockPos>> perChannel = links.computeIfAbsent(controlPos, p -> new HashMap<>());
 
@@ -42,6 +62,22 @@ public class WeaponHudLinkSavedData extends SavedData {
         }
 
         perChannel.computeIfAbsent(channel, c -> new HashSet<>()).add(weaponPos);
+        if (perChannel.isEmpty()) {
+            links.remove(controlPos);
+        }
+        setDirty();
+    }
+
+    public void unlinkWeapon(BlockPos controlPos, BlockPos weaponPos) {
+        Map<Integer, Set<BlockPos>> perChannel = links.get(controlPos);
+        if (perChannel == null) return;
+
+        for (Iterator<Map.Entry<Integer, Set<BlockPos>>> it = perChannel.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Integer, Set<BlockPos>> e = it.next();
+            e.getValue().remove(weaponPos);
+            if (e.getValue().isEmpty()) it.remove();
+        }
+
         if (perChannel.isEmpty()) {
             links.remove(controlPos);
         }

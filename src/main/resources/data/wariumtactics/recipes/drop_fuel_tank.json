@@ -1,13 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    " F ",
-    "FCF",
-    " F "
+    "FFF",
+    "CCC",
+    "FFF"
   ],
   "key": {
-    "F": { "item": "crusty_chunks:ordinance_fins" },
-    "C": { "item": "crusty_chunks:ordinance_core" }
+    "F": { "item": "crusty_chunks:steelplate" },
+    "C": { "item": "crusty_chunks:fuel_tank_module" }
   },
   "result": {
     "item": "wariumtactics:drop_fuel_tank",

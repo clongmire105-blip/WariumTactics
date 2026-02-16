@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "wariumtactics:ordinance_heavy_strike_warhead_block"
+    }
+  ],
+  "result": {
+    "item": "wariumtactics:ordinance_heavy_strike_warhead",
+    "count": 1
+  }
+}

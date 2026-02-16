@@ -1,12 +1,26 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    " F ",
-    " S "
+    "A  ",
+    "BC ",
+    "DE "
   ],
   "key": {
-    "F": { "item": "wariumtactics:flashbang" },
-    "S": { "item": "crusty_chunks:empty_shell_component" }
+    "A": {
+      "item": "crusty_chunks:bored_component"
+    },
+    "B": {
+      "item": "crusty_chunks:phosphorus_dust"
+    },
+    "C": {
+      "item": "crusty_chunks:aluminum_dust"
+    },
+    "D": {
+      "item": "crusty_chunks:brass_plate"
+    },
+    "E": {
+      "item": "crusty_chunks:propellent"
+    }
   },
   "result": {
     "item": "wariumtactics:flashbang_shell",

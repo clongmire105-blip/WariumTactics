@@ -46,6 +46,7 @@ public class WeaponHudService {
         put("crusty_chunks", "rocket_pod", "RKT");
         put("crusty_chunks", "large_rocket_pod", "RKT-L");
         put("crusty_chunks", "countermeasure_dispenser", "CM");
+        put("crusty_chunks", "minigun", "MINI");
 
         put("crusty_chunks", "strike_spear_missile_hardpoint", "MSL-S");
         put("crusty_chunks", "radar_spear_missile_hardpoint", "MSL-R");
@@ -73,6 +74,11 @@ public class WeaponHudService {
         // capacity overrides
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "rocket_pod"), 9);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "large_rocket_pod"), 18);
+        // Countermeasure launcher uses a persistent "Ammo" counter with a hard max of 12.
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "countermeasure_dispenser"), 12);
+
+        // Minigun uses a persistent "Ammo" counter; pick a sensible HUD cap (tweakable if you prefer).
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "minigun"), 400);
 
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "light_autocannon"), 200);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "rotary_auto_cannon"), 200);
@@ -102,8 +108,12 @@ public class WeaponHudService {
 
     public static List<String> buildWeaponLines(ServerLevel level, BlockPos controlPos, int channel) {
         List<String> out = new ArrayList<>();
+        WeaponHudLinkSavedData linksData = WeaponHudLinkSavedData.get(level);
 
-        Set<BlockPos> linked = WeaponHudLinkSavedData.get(level).getLinkedWeapons(controlPos, channel);
+        // Keep saved links aligned with native WariumVS channel/control edits.
+        reconcileLinks(level, controlPos, linksData);
+
+        Set<BlockPos> linked = linksData.getLinkedWeapons(controlPos, channel);
         if (!linked.isEmpty()) {
             List<BlockPos> sorted = new ArrayList<>(linked);
             sorted.sort(Comparator.comparingDouble(p -> p.distSqr(controlPos)));
@@ -169,6 +179,48 @@ public class WeaponHudService {
         return out;
     }
 
+    private static void reconcileLinks(ServerLevel level, BlockPos controlPos, WeaponHudLinkSavedData linksData) {
+        // Reconcile existing SavedData links against live BE channel values.
+        Set<BlockPos> known = new HashSet<>(linksData.getLinkedWeaponsAnyChannel(controlPos));
+        for (BlockPos weaponPos : known) {
+            BlockEntity be = level.getBlockEntity(weaponPos);
+            if (be == null) {
+                linksData.unlinkWeapon(controlPos, weaponPos);
+                continue;
+            }
+
+            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(weaponPos).getBlock());
+            if (id == null || !hasAbbrev(id)) {
+                linksData.unlinkWeapon(controlPos, weaponPos);
+                continue;
+            }
+
+            CompoundTag tag = be.getPersistentData();
+
+            // IMPORTANT: Do NOT require a control-pos tag on the weapon.
+            // Our linking system stores the association in SavedData; many weapons do not
+            // (and should not) store a ControlX/Y/Z or WeaponControlPos binding.
+            //
+            // However, if a legacy link DOES have an explicit control binding on the weapon,
+            // honor it and unlink if it no longer matches this control node.
+            if (hasExplicitControlBinding(tag) && !matchesControl(tag, controlPos)) {
+                linksData.unlinkWeapon(controlPos, weaponPos);
+                continue;
+            }
+
+            int liveChannel = readWeaponChannel(tag);
+            linksData.linkWeapon(controlPos, liveChannel, weaponPos);
+        }
+
+        // NOTE: We intentionally do NOT do an expensive world scan here anymore.
+        // Links are created explicitly via WeaponLinkHandler and persisted in SavedData.
+    }
+
+    private static boolean hasExplicitControlBinding(CompoundTag tag) {
+        return tag.contains("WeaponControlPos") || tag.contains("ControlPos")
+                || (tag.contains("ControlX") && tag.contains("ControlY") && tag.contains("ControlZ"));
+    }
+
     private static String formatCooldownLine(String abbr, CompoundTag tag) {
         double rem = 0.0;
         if (tag.contains("cooldown")) rem = tag.getDouble("cooldown");
@@ -214,6 +266,21 @@ public class WeaponHudService {
             int cur = readAutocannonFromDrum(level, be.getBlockPos(), wantSmall);
             if (max < 0) max = wantSmall ? 200 : 75;
             return ammoString(abbr, cur, max);
+        }
+
+        // Many Warium/CrustyChunks blocks store ammo directly on the block entity as "Ammo".
+        // Prefer that over inventory heuristics (e.g., rocket pods, countermeasures, minigun).
+        {
+            CompoundTag t = be.getPersistentData();
+            if (t.contains("Ammo")) {
+                int cur = readInt(t, "Ammo");
+                if (max < 0) max = AMMO_CAP_OVERRIDE.getOrDefault(id, -1);
+                if (max <= 0) {
+                    return abbr + " " + cur + " RDY";
+                }
+                if (cur > max) cur = max;
+                return ammoString(abbr, cur, max);
+            }
         }
 
         // single payload items
@@ -325,6 +392,21 @@ public class WeaponHudService {
             if (tag.contains(key)) return (int) Math.floor(tag.getDouble(key));
         } catch (Throwable ignored) {}
         return 0;
+    }
+
+    private static int readWeaponChannel(CompoundTag tag) {
+        int ch = 0;
+
+        // Prefer the native weapon channel key(s). Do NOT use our old HUD mirror key here,
+        // otherwise channel edits via the native GUI can appear “stuck”.
+        try {
+            if (tag.contains("Channel")) ch = (int) Math.floor(tag.getDouble("Channel"));
+            else if (tag.contains("WeaponChannel")) ch = (int) Math.floor(tag.getDouble("WeaponChannel"));
+        } catch (Throwable ignored) { }
+
+        if (ch < 0) return 0;
+        if (ch > 9) return 9;
+        return ch;
     }
 
     private static String ammoString(String abbr, int cur, int max) {
