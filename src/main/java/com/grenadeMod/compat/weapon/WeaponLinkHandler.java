@@ -5,8 +5,8 @@ import com.grenadeMod.grenadeMod;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -18,6 +18,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.network.chat.Component;
 
 import java.util.Set;
 
@@ -54,19 +55,25 @@ public class WeaponLinkHandler {
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
-
-
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
-        if (id == null) return false;
-        return WeaponHudServiceHasId(id);
+        return id != null && WeaponHudService.hasAbbrev(id);
     }
 
-    // keep whitelist definition in one place: reuse WeaponHudService ABBREV keys.
-    private static boolean WeaponHudServiceHasId(ResourceLocation id) {
-        // Simple: accept any crusty_chunks id that WeaponHudService abbreviates.
-        // (prevents linking non-weapons)
-        return com.grenadeMod.compat.weapon.WeaponHudServiceReflection.hasAbbrev(id);
+    private static BlockPos readSelectedControlPos(ItemStack held) {
+        CompoundTag it = held.getTag();
+        if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return null;
+
+        return BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
+    }
+
+    private static BlockPos readControlPos(CompoundTag tag) {
+        if (tag.contains("WeaponControlPos")) return BlockPos.of(tag.getLong("WeaponControlPos"));
+        if (tag.contains("ControlPos")) return BlockPos.of(tag.getLong("ControlPos"));
+        if (tag.contains("ControlX") && tag.contains("ControlY") && tag.contains("ControlZ")) {
+            return BlockPos.containing(tag.getDouble("ControlX"), tag.getDouble("ControlY"), tag.getDouble("ControlZ"));
+        }
+        return null;
     }
 
     @SubscribeEvent
@@ -87,66 +94,66 @@ public class WeaponLinkHandler {
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean sneaking = player.isShiftKeyDown();
-        boolean shipAtPos = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos);
 
         // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
-        // This prevents ship-mounted weapons from losing their normal firing behavior.
         if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
             return;
         }
 
         CompoundTag tag = be.getPersistentData();
 
-        // Linking mode: valkyrien_warium:linker (wrench in linking mode)
+        // Linking mode: valkyrien_warium:linker
         if (isItem(held, LINKER_ID)) {
-            // Hardpoints can only be linked while sneaking.
             if (isHardpoint && !sneaking) return;
 
-            CompoundTag it = held.getTag();
-            if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return;
+            BlockPos control = readSelectedControlPos(held);
+            if (control == null) return;
 
-            BlockPos control = BlockPos.containing(it.getDouble("SelectedX"), it.getDouble("SelectedY"), it.getDouble("SelectedZ"));
+            int channel = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
+
             tag.putLong("WeaponControlPos", control.asLong());
-
-            // Keep native WariumVS linking fields populated so trigger channels can fire these blocks.
             tag.putDouble("ControlX", control.getX());
             tag.putDouble("ControlY", control.getY());
             tag.putDouble("ControlZ", control.getZ());
-
-            if (!tag.contains("WeaponHudChannel")) tag.putInt("WeaponHudChannel", 0);
-            if (!tag.contains("Channel")) tag.putInt("Channel", tag.getInt("WeaponHudChannel"));
+            tag.putInt("WeaponHudChannel", channel);
+            tag.putInt("Channel", channel);
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
 
+            if (level instanceof ServerLevel sl) {
+                WeaponHudLinkSavedData.get(sl).linkWeapon(control, channel, pos);
+            }
+
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-            // do NOT cancel: base WariumVS linking remains untouched.
             return;
         }
 
-        // Config mode: valkyrien_warium:control_shifter (wrench config)
+        // Config mode: valkyrien_warium:control_shifter
         if (isItem(held, CONTROL_SHIFTER_ID)) {
-            // Hardpoints can only change channel while sneaking.
             if (isHardpoint && !sneaking) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
             tag.putInt("WeaponHudChannel", next);
-
-            // Keep ordinance core trigger channel in sync with our HUD channel.
-            // Warium trigger/linker systems read "Channel" on block-entity persistent data.
+            tag.putInt("Channel", next);
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
+
+            if (level instanceof ServerLevel sl) {
+                BlockPos control = readControlPos(tag);
+                if (control != null) {
+                    WeaponHudLinkSavedData.get(sl).linkWeapon(control, next, pos);
+                }
+            }
 
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            // Let base Warium handling proceed for non-hardpoint weapons (important for VS-assembled ships).
-            // Only consume this click for missile hardpoints where we intentionally own shift-link behavior.
             if (isHardpoint) {
                 e.setCanceled(true);
                 e.setCancellationResult(InteractionResult.SUCCESS);
