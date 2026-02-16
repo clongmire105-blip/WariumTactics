@@ -40,6 +40,15 @@ public class WeaponLinkHandler {
             "seeker_spear_missile_hardpoint"
     );
 
+    private static final Set<String> BOMB_WEAPON_PATHS = Set.of(
+            "gas_bomb",
+            "small_bomb",
+            "cluster_of_bombs",
+            "fission_bomb",
+            "fusion_bomb",
+            "redstone_tnt"
+    );
+
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
         ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
         return key != null && key.equals(id);
@@ -102,9 +111,21 @@ public class WeaponLinkHandler {
         boolean isOrdinanceCore = isOrdinanceCore(level, pos);
         boolean requiresSneak = isHardpoint || isOrdinanceCore;
         boolean sneaking = player.isShiftKeyDown();
+        boolean usingLinker = isItem(held, LINKER_ID);
+        boolean usingShifter = isItem(held, CONTROL_SHIFTER_ID);
 
-        // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
-        if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
+        if (!usingLinker && !usingShifter) {
+            // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
+            if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
+                return;
+            }
+            return;
+        }
+
+        // On special payload blocks, require sneak and swallow interaction so native config GUI won't open.
+        if (requiresSneak && !sneaking) {
+            e.setCanceled(true);
+            e.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
 
@@ -115,7 +136,11 @@ public class WeaponLinkHandler {
             if (requiresSneak && !sneaking) return;
 
             BlockPos control = readSelectedControlPos(held);
-            if (control == null) return;
+            if (control == null) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+                return;
+            }
 
             int channel = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
 
@@ -136,6 +161,9 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
+
+            e.setCanceled(true);
+            e.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
 
