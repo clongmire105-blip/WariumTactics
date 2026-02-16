@@ -70,13 +70,6 @@ public class WeaponLinkHandler {
         return ORDINANCE_CORE_ID.equals(id);
     }
 
-    private static boolean isBombWeapon(Level level, BlockPos pos) {
-        ResourceLocation id = blockId(level, pos);
-        return id != null
-                && "crusty_chunks".equals(id.getNamespace())
-                && BOMB_WEAPON_PATHS.contains(id.getPath());
-    }
-
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         return id != null && WeaponHudService.hasAbbrev(id);
@@ -116,8 +109,7 @@ public class WeaponLinkHandler {
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean isOrdinanceCore = isOrdinanceCore(level, pos);
-        boolean isBomb = isBombWeapon(level, pos);
-        boolean requiresSneak = isHardpoint || isOrdinanceCore || isBomb;
+        boolean requiresSneak = isHardpoint || isOrdinanceCore;
         boolean sneaking = player.isShiftKeyDown();
         boolean usingLinker = isItem(held, LINKER_ID);
         boolean usingShifter = isItem(held, CONTROL_SHIFTER_ID);
@@ -140,7 +132,9 @@ public class WeaponLinkHandler {
         CompoundTag tag = be.getPersistentData();
 
         // Linking mode: valkyrien_warium:linker
-        if (usingLinker) {
+        if (isItem(held, LINKER_ID)) {
+            if (requiresSneak && !sneaking) return;
+
             BlockPos control = readSelectedControlPos(held);
             if (control == null) {
                 e.setCanceled(true);
@@ -174,7 +168,8 @@ public class WeaponLinkHandler {
         }
 
         // Config mode: valkyrien_warium:control_shifter
-        if (usingShifter) {
+        if (isItem(held, CONTROL_SHIFTER_ID)) {
+            if (requiresSneak && !sneaking) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
@@ -195,8 +190,10 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            e.setCanceled(true);
-            e.setCancellationResult(InteractionResult.SUCCESS);
+            if (requiresSneak) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+            }
         }
     }
 }
