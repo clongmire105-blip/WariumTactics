@@ -54,6 +54,8 @@ public class WeaponLinkHandler {
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
+
+
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         if (id == null) return false;
@@ -135,9 +137,6 @@ public class WeaponLinkHandler {
 
             // Keep ordinance core trigger channel in sync with our HUD channel.
             // Warium trigger/linker systems read "Channel" on block-entity persistent data.
-            if (isHardpoint || isOrdinanceCore(level, pos)) {
-                tag.putInt("Channel", next);
-            }
 
             be.setChanged();
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
