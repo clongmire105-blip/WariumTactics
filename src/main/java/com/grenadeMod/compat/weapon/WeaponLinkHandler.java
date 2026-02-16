@@ -27,6 +27,7 @@ public class WeaponLinkHandler {
 
     private static final ResourceLocation LINKER_ID = new ResourceLocation("valkyrien_warium", "linker");
     private static final ResourceLocation CONTROL_SHIFTER_ID = new ResourceLocation("valkyrien_warium", "control_shifter");
+    private static final ResourceLocation ORDINANCE_CORE_ID = new ResourceLocation("crusty_chunks", "ordinance_core");
 
     // 10 channels: 0..9
     private static final int CHANNELS = 10;
@@ -37,6 +38,15 @@ public class WeaponLinkHandler {
             "radar_spear_missile_hardpoint",
             "fire_spear_missile_hardpoint",
             "seeker_spear_missile_hardpoint"
+    );
+
+    private static final Set<String> BOMB_WEAPON_PATHS = Set.of(
+            "gas_bomb",
+            "small_bomb",
+            "cluster_of_bombs",
+            "fission_bomb",
+            "fusion_bomb",
+            "redstone_tnt"
     );
 
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
@@ -53,6 +63,18 @@ public class WeaponLinkHandler {
         return id != null
                 && "crusty_chunks".equals(id.getNamespace())
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
+
+    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return ORDINANCE_CORE_ID.equals(id);
+    }
+
+    private static boolean isBombWeapon(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return id != null
+                && "crusty_chunks".equals(id.getNamespace())
+                && BOMB_WEAPON_PATHS.contains(id.getPath());
     }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
@@ -94,21 +116,37 @@ public class WeaponLinkHandler {
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean isOrdinanceCore = isOrdinanceCore(level, pos);
+        boolean isBomb = isBombWeapon(level, pos);
+        boolean requiresSneak = isHardpoint || isOrdinanceCore || isBomb;
         boolean sneaking = player.isShiftKeyDown();
+        boolean usingLinker = isItem(held, LINKER_ID);
+        boolean usingShifter = isItem(held, CONTROL_SHIFTER_ID);
 
-        // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
-        if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
+        if (!usingLinker && !usingShifter) {
+            // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
+            if (!isHardpoint && ValkyrienSkiesHelper.isAnyShipAtPos(level, pos)) {
+                return;
+            }
+            return;
+        }
+
+        // On special payload blocks, require sneak and swallow interaction so native config GUI won't open.
+        if (requiresSneak && !sneaking) {
+            e.setCanceled(true);
+            e.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
 
         CompoundTag tag = be.getPersistentData();
 
         // Linking mode: valkyrien_warium:linker
-        if (isItem(held, LINKER_ID)) {
-            if (isHardpoint && !sneaking) return;
-
+        if (usingLinker) {
             BlockPos control = readSelectedControlPos(held);
-            if (control == null) return;
+            if (control == null) {
+                e.setCanceled(true);
+                e.setCancellationResult(InteractionResult.SUCCESS);
+                return;
+            }
 
             int channel = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
 
@@ -129,12 +167,14 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
+
+            e.setCanceled(true);
+            e.setCancellationResult(InteractionResult.SUCCESS);
             return;
         }
 
         // Config mode: valkyrien_warium:control_shifter
-        if (isItem(held, CONTROL_SHIFTER_ID)) {
-            if (isHardpoint && !sneaking) return;
+        if (usingShifter) {
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
@@ -155,10 +195,8 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            if (isHardpoint) {
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-            }
+            e.setCanceled(true);
+            e.setCancellationResult(InteractionResult.SUCCESS);
         }
     }
 }
