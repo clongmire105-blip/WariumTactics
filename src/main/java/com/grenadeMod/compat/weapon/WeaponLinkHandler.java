@@ -27,6 +27,7 @@ public class WeaponLinkHandler {
 
     private static final ResourceLocation LINKER_ID = new ResourceLocation("valkyrien_warium", "linker");
     private static final ResourceLocation CONTROL_SHIFTER_ID = new ResourceLocation("valkyrien_warium", "control_shifter");
+    private static final ResourceLocation ORDINANCE_CORE_ID = new ResourceLocation("crusty_chunks", "ordinance_core");
 
     // 10 channels: 0..9
     private static final int CHANNELS = 10;
@@ -53,6 +54,11 @@ public class WeaponLinkHandler {
         return id != null
                 && "crusty_chunks".equals(id.getNamespace())
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
+    }
+
+    private static boolean isOrdinanceCore(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return ORDINANCE_CORE_ID.equals(id);
     }
 
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
@@ -94,6 +100,7 @@ public class WeaponLinkHandler {
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
         boolean isOrdinanceCore = isOrdinanceCore(level, pos);
+        boolean requiresSneak = isHardpoint || isOrdinanceCore;
         boolean sneaking = player.isShiftKeyDown();
 
         // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
@@ -105,7 +112,7 @@ public class WeaponLinkHandler {
 
         // Linking mode: valkyrien_warium:linker
         if (isItem(held, LINKER_ID)) {
-            if (isHardpoint && !sneaking) return;
+            if (requiresSneak && !sneaking) return;
 
             BlockPos control = readSelectedControlPos(held);
             if (control == null) return;
@@ -134,7 +141,7 @@ public class WeaponLinkHandler {
 
         // Config mode: valkyrien_warium:control_shifter
         if (isItem(held, CONTROL_SHIFTER_ID)) {
-            if (isHardpoint && !sneaking) return;
+            if (requiresSneak && !sneaking) return;
 
             int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel") : 0;
             int next = (ch + 1) % CHANNELS;
@@ -155,7 +162,7 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            if (isHardpoint) {
+            if (requiresSneak) {
                 e.setCanceled(true);
                 e.setCancellationResult(InteractionResult.SUCCESS);
             }
