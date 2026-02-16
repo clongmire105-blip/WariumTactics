@@ -55,7 +55,6 @@ public class WeaponLinkHandler {
                 && MISSILE_HARDPOINT_PATHS.contains(id.getPath());
     }
 
-
     private static boolean isWhitelistedWeapon(Level level, BlockPos pos) {
         ResourceLocation id = blockId(level, pos);
         return id != null && WeaponHudService.hasAbbrev(id);
@@ -94,10 +93,7 @@ public class WeaponLinkHandler {
         if (!isWhitelistedWeapon(level, pos)) return;
 
         boolean isHardpoint = isMissileHardpoint(level, pos);
-        ResourceLocation clickedBlockId = blockId(level, pos);
-        boolean ordinanceCore = clickedBlockId != null
-                && "crusty_chunks".equals(clickedBlockId.getNamespace())
-                && "ordinance_core".equals(clickedBlockId.getPath());
+        boolean isOrdinanceCore = isOrdinanceCore(level, pos);
         boolean sneaking = player.isShiftKeyDown();
 
         // Do not override native Warium/VS interaction flow for non-missile weapons on assembled ships.
@@ -133,11 +129,6 @@ public class WeaponLinkHandler {
             if (player instanceof ServerPlayer sp) {
                 sp.displayClientMessage(Component.literal("Linked successfully!").withStyle(ChatFormatting.GREEN), true);
             }
-
-            if (ordinanceCore) {
-                e.setCanceled(true);
-                e.setCancellationResult(InteractionResult.SUCCESS);
-            }
             return;
         }
 
@@ -164,7 +155,7 @@ public class WeaponLinkHandler {
                 sp.displayClientMessage(Component.literal("Weapon HUD Channel: " + next).withStyle(ChatFormatting.YELLOW), true);
             }
 
-            if (isHardpoint || ordinanceCore) {
+            if (isHardpoint) {
                 e.setCanceled(true);
                 e.setCancellationResult(InteractionResult.SUCCESS);
             }
