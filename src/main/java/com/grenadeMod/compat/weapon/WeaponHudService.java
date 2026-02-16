@@ -102,8 +102,12 @@ public class WeaponHudService {
 
     public static List<String> buildWeaponLines(ServerLevel level, BlockPos controlPos, int channel) {
         List<String> out = new ArrayList<>();
+        WeaponHudLinkSavedData linksData = WeaponHudLinkSavedData.get(level);
 
-        Set<BlockPos> linked = WeaponHudLinkSavedData.get(level).getLinkedWeapons(controlPos, channel);
+        // Keep saved links aligned with native WariumVS channel/control edits.
+        reconcileLinks(level, controlPos, linksData);
+
+        Set<BlockPos> linked = linksData.getLinkedWeapons(controlPos, channel);
         if (!linked.isEmpty()) {
             List<BlockPos> sorted = new ArrayList<>(linked);
             sorted.sort(Comparator.comparingDouble(p -> p.distSqr(controlPos)));
@@ -167,6 +171,56 @@ public class WeaponHudService {
             }
         }
         return out;
+    }
+
+    private static void reconcileLinks(ServerLevel level, BlockPos controlPos, WeaponHudLinkSavedData linksData) {
+        // 1) Reconcile existing SavedData links against live BE channel/control values.
+        Set<BlockPos> known = new HashSet<>(linksData.getLinkedWeaponsAnyChannel(controlPos));
+        for (BlockPos weaponPos : known) {
+            BlockEntity be = level.getBlockEntity(weaponPos);
+            if (be == null) {
+                linksData.unlinkWeapon(controlPos, weaponPos);
+                continue;
+            }
+
+            CompoundTag tag = be.getPersistentData();
+            if (!matchesControl(tag, controlPos)) {
+                linksData.unlinkWeapon(controlPos, weaponPos);
+                continue;
+            }
+
+            ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(weaponPos).getBlock());
+            if (id == null || !hasAbbrev(id)) {
+                linksData.unlinkWeapon(controlPos, weaponPos);
+                continue;
+            }
+
+            int liveChannel = readWeaponChannel(tag);
+            linksData.linkWeapon(controlPos, liveChannel, weaponPos);
+        }
+
+        // 2) Discover newly linked weapons from world state (native linking path).
+        int rChunks = 2; // ~64 blocks
+        for (int cx = -rChunks; cx <= rChunks; cx++) {
+            for (int cz = -rChunks; cz <= rChunks; cz++) {
+                BlockPos p = controlPos.offset(cx * 16, 0, cz * 16);
+                if (!level.hasChunkAt(p)) continue;
+                var chunk = level.getChunkAt(p);
+
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be == null) continue;
+                    CompoundTag tag = be.getPersistentData();
+                    if (!matchesControl(tag, controlPos)) continue;
+
+                    BlockPos weaponPos = be.getBlockPos();
+                    ResourceLocation id = ForgeRegistries.BLOCKS.getKey(level.getBlockState(weaponPos).getBlock());
+                    if (id == null || !hasAbbrev(id)) continue;
+
+                    int liveChannel = readWeaponChannel(tag);
+                    linksData.linkWeapon(controlPos, liveChannel, weaponPos);
+                }
+            }
+        }
     }
 
     private static String formatCooldownLine(String abbr, CompoundTag tag) {
@@ -325,6 +379,16 @@ public class WeaponHudService {
             if (tag.contains(key)) return (int) Math.floor(tag.getDouble(key));
         } catch (Throwable ignored) {}
         return 0;
+    }
+
+    private static int readWeaponChannel(CompoundTag tag) {
+        int ch = tag.contains("WeaponHudChannel") ? readInt(tag, "WeaponHudChannel")
+                : (tag.contains("WeaponChannel") ? readInt(tag, "WeaponChannel")
+                : (tag.contains("Channel") ? readInt(tag, "Channel") : 0));
+
+        if (ch < 0) return 0;
+        if (ch > 9) return 9;
+        return ch;
     }
 
     private static String ammoString(String abbr, int cur, int max) {
