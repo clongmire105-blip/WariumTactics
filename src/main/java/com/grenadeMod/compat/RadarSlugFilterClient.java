@@ -280,9 +280,6 @@ public final class RadarSlugFilterClient {
                 return;
             }
 
-            // Convert to true world-space if the seat provides shipyard-space coordinates.
-            radarPos = toWorldBlockPosIfPossible(mc.level, radarPos);
-
             if (DEBUG) {
                 long gt = mc.level.getGameTime();
                 if ((gt % 20L) == 0L) {
@@ -314,8 +311,6 @@ public final class RadarSlugFilterClient {
                 return;
             }
             BlockPos targetPos = new BlockPos(tx, ty, tz);
-            // Convert to true world-space if VS is present (distance-independent IFF on servers).
-            targetPos = toWorldBlockPosIfPossible(mc.level, targetPos);
 
             // Only evaluate at low frequency while locked (performance)
             long gameTick = mc.level.getGameTime();

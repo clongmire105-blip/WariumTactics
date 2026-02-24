@@ -4,27 +4,27 @@
   "base": {
     "parent": "crusty_chunks:displaysettings/3dshotgun.item",
     "textures": {
-      "0": "wariumtactics:item/ks23_item"
+      "0": "wariumtactics:item/ks23"
     }
   },
   "perspectives": {
     "gui": {
       "parent": "item/generated",
       "textures": {
-        "layer0": "wariumtactics:item/ks23_item"
+        "layer0": "wariumtactics:item/ks23"
       },
       "gui_light": "front"
     },
     "ground": {
       "parent": "item/generated",
       "textures": {
-        "layer0": "wariumtactics:item/ks23_item"
+        "layer0": "wariumtactics:item/ks23"
       }
     },
     "fixed": {
       "parent": "item/generated",
       "textures": {
-        "layer0": "wariumtactics:item/ks23_item"
+        "layer0": "wariumtactics:item/ks23"
       }
     }
   }
