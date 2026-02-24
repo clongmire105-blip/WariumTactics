@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "crusty_chunks:cutters" },
+    { "item": "crusty_chunks:brass_plate" },
+    { "item": "crusty_chunks:brass_plate" },
+    { "item": "crusty_chunks:brass_plate" },
+    { "item": "minecraft:paper" },
+    { "item": "minecraft:paper" },
+    { "item": "minecraft:paper" }
+  ],
+  "result": {
+    "item": "wariumtactics:four_gauge_empty",
+    "count": 3
+  }
+}
