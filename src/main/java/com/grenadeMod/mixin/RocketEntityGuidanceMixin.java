@@ -32,6 +32,11 @@ public abstract class RocketEntityGuidanceMixin {
 
     private static final String NBT_GUIDED = "WT_Guided";
     private static final String NBT_CONTROLLER = "WT_Controller";
+    private static final String NBT_HEAVY_STRIKE = "WT_HeavyStrike";
+
+    // Thrust extension for heavy strike rockets (default Warium boost ~60 ticks)
+    private static final int HEAVY_STRIKE_THRUST_TICKS = 180; // increase flight/boost duration
+    private static final double HEAVY_STRIKE_THRUST_MULT = 1.01; // matches Warium small rocket curve
 
     // Steering parameters (tune to taste)
     private static final double MAX_TURN_DEG_PER_TICK = 6.0; // ~120 deg/s
@@ -48,6 +53,17 @@ public abstract class RocketEntityGuidanceMixin {
         if (level.isClientSide) return;
 
         if (!self.getPersistentData().getBoolean(NBT_GUIDED)) return;
+
+        // Extend thrust window for heavy strike rockets so they accelerate for longer in flight.
+        // This runs server-side so clients stay in sync.
+        if (self.getPersistentData().getBoolean(NBT_HEAVY_STRIKE) && self.tickCount < HEAVY_STRIKE_THRUST_TICKS) {
+            Vec3 v = self.getDeltaMovement();
+            // Prevent runaway if a rocket gets nearly stopped by collision.
+            if (v.lengthSqr() > 1.0e-6) {
+                self.setDeltaMovement(v.scale(HEAVY_STRIKE_THRUST_MULT));
+                self.hasImpulse = true;
+            }
+        }
 
         UUID controllerId = null;
         if (self.getPersistentData().hasUUID(NBT_CONTROLLER)) {

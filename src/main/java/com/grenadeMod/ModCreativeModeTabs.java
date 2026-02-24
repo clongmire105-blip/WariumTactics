@@ -28,6 +28,17 @@ public class ModCreativeModeTabs {
                         output.accept(ModItems.CIGARETTES.get());
                         output.accept(ModItems.IGLA.get());
                         output.accept(ModItems.TV_MISSILE_CONTROLLER.get());
+
+                        // NEW AMMO
+                        output.accept(ModItems.FOUR_GAUGE_BUCKSHOT.get());
+                        output.accept(ModItems.FOUR_GAUGE_EMPTY.get());
+                        output.accept(ModItems.FOUR_GAUGE_FLECHETTE.get());
+                        output.accept(ModItems.FOUR_GAUGE_ZVEZDA.get());
+                        output.accept(ModItems.FOUR_GAUGE_SLUG.get());
+
+                        // KS-23
+                        output.accept(ModItems.KS23.get());
+
                         output.accept(ModBlocks.CAMERA_ITEM.get());
                         output.accept(ModBlocks.AIR_RAID_SIREN_ITEM.get());
                         output.accept(ModBlocks.DROP_FUEL_TANK_ITEM.get());

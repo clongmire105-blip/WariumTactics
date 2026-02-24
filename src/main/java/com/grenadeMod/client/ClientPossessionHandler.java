@@ -167,10 +167,19 @@ public class ClientPossessionHandler {
                     mc.setScreen(new com.grenadeMod.compat.camera.RemoteSightScreen());
                 }
 
-                // Keep the camera entity's actual rotation fixed (helps 3rd person / debug consistency)
-                cam.applyLook(cam.getLockedYaw(), cam.getLockedPitch());
+                // Apply aim offsets (from RemoteSightScreen cursor) on top of the base locked yaw/pitch.
+                float targetYaw = cam.getLockedYaw() + RemoteSightClientState.aimYaw;
+                float targetPitch = cam.getLockedPitch() + RemoteSightClientState.aimPitch;
+                cam.applyLook(targetYaw, targetPitch);
 
-                // No CameraLookC2SPacket in locked mode.
+                // Throttle packets in locked mode as well (so server + other clients see aiming).
+                float dy = Math.abs(Mth.wrapDegrees(targetYaw - lastSentYaw));
+                float dp = Math.abs(targetPitch - lastSentPitch);
+                if (dy > 0.02f || dp > 0.02f) {
+                    lastSentYaw = targetYaw;
+                    lastSentPitch = targetPitch;
+                    ModNetworking.INSTANCE.sendToServer(new CameraLookC2SPacket(cam.getId(), targetYaw, targetPitch));
+                }
             } else {
                 // Ensure smoothing has been initialized even if the first render tick hasn't fired yet.
                 if (!smoothInit) {

@@ -149,7 +149,7 @@ public class FuelHoseDropTankLinkMixin {
 
     private static void playClick(LevelAccessor world, double x, double y, double z) {
         if (!(world instanceof Level level)) return;
-        SoundEvent click = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.lever.click"));
+        SoundEvent click = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("minecraft", "block.lever.click"));
         if (click == null) return;
         BlockPos pos = BlockPos.containing(x, y, z);
         if (!level.isClientSide) {

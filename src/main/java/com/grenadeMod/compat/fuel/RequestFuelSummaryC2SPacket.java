@@ -40,10 +40,10 @@ public class RequestFuelSummaryC2SPacket {
             BlockPos controlPos = BlockPos.of(msg.controlPosLong);
 
             FuelTankLinkSavedData data = FuelTankLinkSavedData.get(level);
-            data.pruneInvalid(level);
+            data.pruneInvalidFor(level, controlPos);
 
             DropFuelTankHudLinkSavedData hudData = DropFuelTankHudLinkSavedData.get(level);
-            hudData.pruneInvalid(level);
+            hudData.pruneInvalidFor(level, controlPos);
 
             Map<String, long[]> byFluid = new HashMap<>();
             long totalCapacityAll = 0L;
@@ -54,6 +54,7 @@ public class RequestFuelSummaryC2SPacket {
             long extCap = 0L;
 
             for (BlockPos tankPos : data.getLinkedTanks(controlPos)) {
+                if (!level.hasChunkAt(tankPos)) continue;
                 BlockEntity be = level.getBlockEntity(tankPos);
                 if (be == null) continue;
 
@@ -84,6 +85,7 @@ public class RequestFuelSummaryC2SPacket {
             if (!linkedDrops.isEmpty()) {
                 java.util.Set<String> typeSet = new java.util.HashSet<>();
                 for (BlockPos dropPos : linkedDrops) {
+                    if (!level.hasChunkAt(dropPos)) continue;
                     BlockEntity dbe = level.getBlockEntity(dropPos);
                     if (!(dbe instanceof DropFuelTankBlockEntity dtBe)) continue;
 

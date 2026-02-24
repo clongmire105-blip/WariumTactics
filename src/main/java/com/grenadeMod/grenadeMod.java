@@ -3,6 +3,10 @@ package com.grenadeMod;
 import com.grenadeMod.compat.HeavyMineBlock;
 import com.grenadeMod.compat.StrikeWarheadContent;
 import com.grenadeMod.compat.VsExplosionForcePatcher;
+import com.grenadeMod.config.WariumTacticsServerConfig;
+import software.bernie.geckolib.GeckoLib;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.config.ModConfig;
 
 import net.minecraft.world.item.CreativeModeTabs;
 
@@ -21,8 +25,18 @@ public class grenadeMod {
     public grenadeMod() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
+        // GeckoLib is required for animated gun items
+        GeckoLib.initialize();
+
+        // Server config (config/wariumtactics-server.toml)
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WariumTacticsServerConfig.SPEC);
+
+
         // Register Radar Slug Filter (menus + packets via common setup)
         com.grenadeMod.compat.RadarSlugFilterFeature.init(modEventBus);
+
+        // Register Radar Transponder (menus + packets via common setup)
+        com.grenadeMod.compat.RadarTransponderFeature.init(modEventBus);
 
         // Register standard items
         ModItems.register(modEventBus);

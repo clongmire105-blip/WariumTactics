@@ -222,10 +222,19 @@ public final class RadarSlugFilterClient {
 
 
 
-        // ---- Every-4-ticks friendly evaluation state ----
+        // ---- Friendly evaluation state ----
+        // NOTE: This HUD originally used the "slug allowlist" system.
+        // It now uses the RadarTransponderFeature IFF result (server computed).
         private static long LAST_FRIENDLY_CHECK_TICK = -1L;
         private static boolean LAST_FRIENDLY_RESULT = false;
-        private static String LAST_CHECKED_SLUG = null;
+        private static boolean LAST_EXTERNAL_FRIENDLY = false;
+        private static long LAST_IFF_REQUEST_TICK = -1L;
+        private static String LAST_CHECKED_SLUG = null; // kept for debug text
+
+        /** Called by RadarTransponderClient when the server replies with an IFF result. */
+        public static void setExternalFriendlyResult(boolean friendly) {
+            LAST_EXTERNAL_FRIENDLY = friendly;
+        }
 
         // Debug (optional)
         private static int DEBUG_SHIP_COUNT = -1;
@@ -271,6 +280,9 @@ public final class RadarSlugFilterClient {
                 return;
             }
 
+            // Convert to true world-space if the seat provides shipyard-space coordinates.
+            radarPos = toWorldBlockPosIfPossible(mc.level, radarPos);
+
             if (DEBUG) {
                 long gt = mc.level.getGameTime();
                 if ((gt % 20L) == 0L) {
@@ -302,6 +314,8 @@ public final class RadarSlugFilterClient {
                 return;
             }
             BlockPos targetPos = new BlockPos(tx, ty, tz);
+            // Convert to true world-space if VS is present (distance-independent IFF on servers).
+            targetPos = toWorldBlockPosIfPossible(mc.level, targetPos);
 
             // Only evaluate at low frequency while locked (performance)
             long gameTick = mc.level.getGameTime();
@@ -311,31 +325,18 @@ public final class RadarSlugFilterClient {
             if (isCheckTick && !alreadyCheckedThisTick) {
                 LAST_FRIENDLY_CHECK_TICK = gameTick;
 
-                // PERFORMANCE: Use VS "ship managing pos" lookup (O(1)) instead of iterating all ships.
-                String slugNow = tryGetShipSlugManagingPos(mc.level, targetPos);
-                LAST_CHECKED_SLUG = slugNow;
-
-                if (DEBUG) {
-                    mc.player.displayClientMessage(
-                            Component.literal("[RADARDBG] slug=" + slugNow +
-                                    " | inList=" + (slugNow != null && (
-                                            RadarSlugFilterFeature.ClientCache.contains(radarPos, slugNow)
-                                                    || RadarSlugFilterFeature.ClientCache.anyContains(slugNow)
-                                    ))
-                            ),
-                            true
-                    );
+                // NEW: Ask server to compare transponder codes.
+                // radarPos here is the seat-provided control-key position (ControlX/Y/Z).
+                if (LAST_IFF_REQUEST_TICK != gameTick) {
+                    LAST_IFF_REQUEST_TICK = gameTick;
+                    RadarTransponderFeature.NET.sendToServer(new RadarTransponderFeature.CheckIffC2S(radarPos, targetPos));
                 }
 
+                // Use the last server-provided result.
+                LAST_FRIENDLY_RESULT = LAST_EXTERNAL_FRIENDLY;
 
-                if (slugNow != null && !slugNow.isBlank()) {
-                    // Primary: control-keyed list for this vehicle.
-                    // Fallback: any list (useful when the radar block isn't linked correctly but the GUI stored the slug).
-                    LAST_FRIENDLY_RESULT = RadarSlugFilterFeature.ClientCache.contains(radarPos, slugNow)
-                            || RadarSlugFilterFeature.ClientCache.anyContains(slugNow);
-                } else {
-                    LAST_FRIENDLY_RESULT = false;
-                }
+                // Keep slug debug populated (optional).
+                LAST_CHECKED_SLUG = null;
             }
 
             if (DEBUG) {
@@ -371,6 +372,8 @@ public final class RadarSlugFilterClient {
         private static void resetFriendlyCache() {
             LAST_FRIENDLY_CHECK_TICK = -1L;
             LAST_FRIENDLY_RESULT = false;
+            LAST_EXTERNAL_FRIENDLY = false;
+            LAST_IFF_REQUEST_TICK = -1L;
             LAST_CHECKED_SLUG = null;
         }
 

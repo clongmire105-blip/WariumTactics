@@ -1,8 +1,8 @@
 package com.grenadeMod.mixin;
 
 import net.mcreator.crustychunks.entity.RocketEntity;
+import net.mcreator.crustychunks.procedures.LargeExplosionProcedure;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.Level.ExplosionInteraction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -14,9 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Heavy-strike impact override for Warium's RocketEntity.
  *
- * We avoid depending on wariumapi at runtime (optional mod). Instead we mix into
- * RocketEntity's hit handlers directly and replace the default explosion when
- * the rocket is marked as our heavy-strike variant.
+ * IMPORTANT: This mixin must be listed in mixins.wariumtactics.json or it will not run.
  */
 @Mixin(value = RocketEntity.class, remap = false)
 public abstract class RocketEntityHeavyImpactMixin {
@@ -37,7 +35,7 @@ public abstract class RocketEntityHeavyImpactMixin {
         if (!self.getPersistentData().getBoolean(NBT_FLAG)) return;
 
         Vec3 pos = hit.getLocation();
-        explodeHeavy(level, pos);
+        explodeLargeRocket(level, pos);
 
         self.discard();
         ci.cancel();
@@ -57,15 +55,15 @@ public abstract class RocketEntityHeavyImpactMixin {
         if (!self.getPersistentData().getBoolean(NBT_FLAG)) return;
 
         Vec3 pos = hit.getLocation();
-        explodeHeavy(level, pos);
+        explodeLargeRocket(level, pos);
 
         self.discard();
         ci.cancel();
     }
 
-    private static void explodeHeavy(Level level, Vec3 hit) {
-        // Two-layer blast: one that breaks blocks and one "visual" blast without block damage.
-        level.explode(null, hit.x, hit.y, hit.z, 8.0f, ExplosionInteraction.TNT);
-        level.explode(null, hit.x, hit.y, hit.z, 12.0f, ExplosionInteraction.NONE);
+    /** Use the same explosion chain CrustyChunks uses for the large_rocket entity. */
+    private static void explodeLargeRocket(Level level, Vec3 hit) {
+        // LargeExplosionProcedure.execute(LevelAccessor, x, y, z)
+        LargeExplosionProcedure.execute(level, hit.x, hit.y, hit.z);
     }
 }

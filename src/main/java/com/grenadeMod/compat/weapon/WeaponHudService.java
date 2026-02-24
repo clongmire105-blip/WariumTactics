@@ -78,7 +78,7 @@ public class WeaponHudService {
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "countermeasure_dispenser"), 12);
 
         // Minigun uses a persistent "Ammo" counter; pick a sensible HUD cap (tweakable if you prefer).
-        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "minigun"), 400);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "minigun"), 200);
 
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "light_autocannon"), 200);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "rotary_auto_cannon"), 200);
@@ -86,7 +86,7 @@ public class WeaponHudService {
 
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "light_machine_gun"), 200);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "machine_gun"), 200);
-        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "heavy_machine_gun"), 400);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "heavy_machine_gun"), 200);
 
         // bombs, noses, missile hardpoints are single-payload for HUD
         for (String p : new String[]{

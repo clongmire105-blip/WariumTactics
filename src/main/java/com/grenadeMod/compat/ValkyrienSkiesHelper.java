@@ -2,195 +2,373 @@ package com.grenadeMod.compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Valkyrien Skies compatibility helpers.
+ *
+ * Dedicated-server reality:
+ *  - VS utility methods / signatures vary across builds (especially dedicated server).
+ *  - Some "getShipsIntersecting" calls can validly return empty even when a ship is nearby (API semantics differ).
+ *
+ * Strategy:
+ *  1) Try VSGameUtils "managing pos" and "ships intersecting" fast paths (best when available).
+ *  2) If they return no ships, fall back to iterating loaded ships and intersecting against each ship's WORLD AABB
+ *     (resolved via reflection, supports AABBd or AABB-like returns).
+ *
+ * This file also keeps legacy methods used elsewhere in the project:
+ *   getLoadedShips(Level), getShipName(Object), toWorldCoordinates(Level, Vec3)
+ */
 public class ValkyrienSkiesHelper {
 
-    private static final String VS_GAME_UTILS = "org.valkyrienskies.mod.common.VSGameUtilsKt";
-    private static Method getShipObjectWorld;
-    private static Method getAllShips;
-    private static Method getLoadedShips;
-    private static Method getShipManagingPos;
-    private static Method getInertiaData;
-    private static Method getCenterOfMassInWorld;
-    private static Method getShipsIntersecting;
+    // VS has moved these helpers across releases.
+    private static final String[] VS_GAME_UTILS_CANDIDATES = new String[] {
+            "org.valkyrienskies.mod.common.VSGameUtilsKt",
+            "org.valkyrienskies.mod.common.util.VSGameUtilsKt",
+            "org.valkyrienskies.mod.common.util.VSGameUtils"
+    };
 
-    private static Method vecX, vecY, vecZ;
+    private static Class<?> VS_UTILS_CLASS;
+    private static boolean warnedOnce;
 
+    private static Method m_getShipObjectWorld;
+    private static Method m_getLoadedShips;
 
+    private static Method m_getShipManagingPos;
+    private static Method m_getShipsIntersecting;
+
+    private static Method m_toWorldCoordinates;
+
+    // Fallback: cache "world AABB getter" per ship class
+    private static final Map<Class<?>, Method> SHIP_WORLD_AABB_GETTER = new ConcurrentHashMap<>();
+
+    // If you want one-time debug on dedicated server, launch with:
+    //   -Dwariumtactics.vsdebug=true
+    private static final boolean VS_DEBUG = Boolean.getBoolean("wariumtactics.vsdebug");
+
+    private static Class<?> utilsClass() throws ClassNotFoundException {
+        if (VS_UTILS_CLASS != null) return VS_UTILS_CLASS;
+        for (String name : VS_GAME_UTILS_CANDIDATES) {
+            try {
+                VS_UTILS_CLASS = Class.forName(name);
+                if (VS_DEBUG) System.out.println("[WT][VS] Using utils class: " + name);
+                return VS_UTILS_CLASS;
+            } catch (ClassNotFoundException ignored) {}
+        }
+        throw new ClassNotFoundException("No VSGameUtils* class found (VS2 not present or package changed)");
+    }
+
+    private static void warnOnce(String msg, Exception e) {
+        if (warnedOnce) return;
+        warnedOnce = true;
+        System.out.println("[WT][VS] " + msg + " : " + e);
+    }
+
+    /** Find a public static 1-param method by exact name that can accept the runtime Level instance. */
+    private static Method findStatic1ParamAcceptingLevel(String preferredName, Level level) throws Exception {
+        Class<?> cls = utilsClass();
+        Class<?> runtime = level.getClass();
+
+        for (Method m : cls.getMethods()) {
+            if (!m.getName().equals(preferredName)) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length != 1) continue;
+
+            // parameter can be Level, ServerLevel, ClientLevel, etc.
+            if (p[0].isAssignableFrom(runtime) || Level.class.isAssignableFrom(p[0]) || p[0].isAssignableFrom(Level.class)) {
+                m.setAccessible(true);
+                return m;
+            }
+        }
+
+        // fallback: any 1-param overload with the right name
+        for (Method m : cls.getMethods()) {
+            if (!m.getName().equals(preferredName)) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length != 1) continue;
+            m.setAccessible(true);
+            return m;
+        }
+
+        throw new NoSuchMethodException("No matching " + preferredName + "(?) in " + cls.getName());
+    }
+
+    /** Find a public static method by exact name OR contains, with 2 params and exact second param type. */
+    private static Method findStatic2ParamFuzzy(String preferredName, String containsName, Class<?> secondParam) throws Exception {
+        Class<?> cls = utilsClass();
+
+        // exact name first
+        for (Method m : cls.getMethods()) {
+            if (!m.getName().equals(preferredName)) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length != 2) continue;
+            if (p[1] != secondParam) continue;
+            m.setAccessible(true);
+            return m;
+        }
+
+        // contains fallback
+        for (Method m : cls.getMethods()) {
+            if (!m.getName().contains(containsName)) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length != 2) continue;
+            if (p[1] != secondParam) continue;
+            m.setAccessible(true);
+            return m;
+        }
+
+        throw new NoSuchMethodException("No matching " + preferredName + "(?, " + secondParam.getName() + ") in " + cls.getName());
+    }
+
+    private static Object getShipObjectWorld(Level level) throws Exception {
+        if (m_getShipObjectWorld == null) {
+            m_getShipObjectWorld = findStatic1ParamAcceptingLevel("getShipObjectWorld", level);
+        }
+        return m_getShipObjectWorld.invoke(null, level);
+    }
+
+    /** Used by RadarSlugFilterFeature and also by our fallback ship detection. */
     public static Iterable<?> getLoadedShips(Level level) {
         try {
             Object shipWorld = getShipObjectWorld(level);
             if (shipWorld == null) return Collections.emptyList();
-            
-            if (getLoadedShips == null) {
-                // ShipObjectWorld.getLoadedShips()
-                getLoadedShips = shipWorld.getClass().getMethod("getLoadedShips");
-                getLoadedShips.setAccessible(true);
+
+            if (m_getLoadedShips == null) {
+                m_getLoadedShips = shipWorld.getClass().getMethod("getLoadedShips");
+                m_getLoadedShips.setAccessible(true);
             }
-            return (Iterable<?>) getLoadedShips.invoke(shipWorld);
+            Object out = m_getLoadedShips.invoke(shipWorld);
+            if (out instanceof Iterable<?> it) return it;
+            if (out instanceof Iterator<?> i) {
+                @SuppressWarnings({"rawtypes", "unchecked"})
+                Iterable wrap = (Iterable) new Iterable() {
+                    @Override public Iterator iterator() { return (Iterator) i; }
+                };
+                return wrap;
+            }
+            return Collections.emptyList();
         } catch (Exception e) {
-            System.out.println("[DEBUG_LOG] Exception in getLoadedShips: " + e);
-            e.printStackTrace();
+            warnOnce("getLoadedShips failed (ships will not be detected)", e);
             return Collections.emptyList();
         }
     }
 
-    public static String getShipName(Object ship) {
-        if (ship == null) return "Unknown Ship";
+    /** One-block-radius ship detection used by HeavyMineBlock. */
+    public static boolean isAnyShipWithin(Level level, BlockPos pos, double horizontalRadius, double verticalRadius) {
+        if (level == null || pos == null) return false;
+
+        // World AABB centered at block center, expanded.
+        AABB aabb = new AABB(
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5
+        ).inflate(horizontalRadius, verticalRadius, horizontalRadius);
+
+        // ----- Fast path: VS utility calls -----
         try {
-            // Try methods directly on the ship object
-            String name = tryMethods(ship, "getSlug", "slug", "getName", "getShipName", "getId");
-            if (name != null) return name;
+            Object ship = getShipManagingPos(level, pos);
+            if (ship != null) return true;
 
-            // Try metadata if it exists
-            try {
-                Method getMetadata = ship.getClass().getMethod("getMetadata");
-                getMetadata.setAccessible(true);
-                Object metadata = getMetadata.invoke(ship);
-                if (metadata != null) {
-                    name = tryMethods(metadata, "getSlug", "slug", "getName");
-                    if (name != null) return name;
-                }
-            } catch (Throwable ignored) {}
-
-            return "Unknown Ship";
+            Iterable<?> ships = getShipsIntersecting(level, aabb);
+            if (ships != null) {
+                Iterator<?> it = ships.iterator();
+                if (it.hasNext()) return true;
+            }
         } catch (Exception e) {
-            return "Unknown Ship";
+            // If this fails, we still continue with fallback below.
+            warnOnce("VS fast-path ship queries failed; using fallback AABB scan", e);
+        }
+
+        // ----- Fallback: iterate loaded ships and intersect with world AABB -----
+        try {
+            for (Object ship : getLoadedShips(level)) {
+                if (ship == null) continue;
+                AABB shipAabb = tryGetShipWorldAabb(ship);
+                if (shipAabb != null && shipAabb.intersects(aabb)) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            warnOnce("Fallback loaded-ship AABB scan failed (ships will not be detected)", e);
+        }
+
+        return false;
+    }
+
+    /** Backwards-compatible alias used by older code. */
+    public static boolean isAnyShipAtPos(Level level, BlockPos pos) {
+        return isAnyShipWithin(level, pos, 0.0, 0.0);
+    }
+
+    private static Object getShipManagingPos(Level level, BlockPos pos) throws Exception {
+        if (m_getShipManagingPos == null) {
+            m_getShipManagingPos = findStatic2ParamFuzzy("getShipManagingPos", "getShipManaging", BlockPos.class);
+        }
+        return m_getShipManagingPos.invoke(null, level, pos);
+    }
+
+    private static Iterable<?> getShipsIntersecting(Level level, AABB aabb) throws Exception {
+        // Some VS versions use AABBd; try minecraft AABB first, then AABBd.
+        try {
+            if (m_getShipsIntersecting == null) {
+                m_getShipsIntersecting = findStatic2ParamFuzzy("getShipsIntersecting", "getShipsIntersect", AABB.class);
+            }
+            Object out = m_getShipsIntersecting.invoke(null, level, aabb);
+            if (out instanceof Iterable<?> it) return it;
+            if (out instanceof Iterator<?> i) {
+                @SuppressWarnings({"rawtypes", "unchecked"})
+                Iterable wrap = (Iterable) new Iterable() {
+                    @Override public Iterator iterator() { return (Iterator) i; }
+                };
+                return wrap;
+            }
+            return Collections.emptyList();
+        } catch (NoSuchMethodException e) {
+            // Attempt AABBd signature
+            Class<?> aabbd = Class.forName("org.joml.primitives.AABBd");
+            Method m = findStatic2ParamFuzzy("getShipsIntersecting", "getShipsIntersect", aabbd);
+            Constructor<?> ctor = aabbd.getConstructor(double.class, double.class, double.class, double.class, double.class, double.class);
+            Object aabbdObj = ctor.newInstance(aabb.minX, aabb.minY, aabb.minZ, aabb.maxX, aabb.maxY, aabb.maxZ);
+            Object out = m.invoke(null, level, aabbdObj);
+            if (out instanceof Iterable<?> it) return it;
+            if (out instanceof Iterator<?> i) {
+                @SuppressWarnings({"rawtypes", "unchecked"})
+                Iterable wrap = (Iterable) new Iterable() {
+                    @Override public Iterator iterator() { return (Iterator) i; }
+                };
+                return wrap;
+            }
+            return Collections.emptyList();
         }
     }
 
-    private static String tryMethods(Object obj, String... names) {
-        for (String name : names) {
+    /**
+     * Try to get a ship's WORLD bounding box as a Minecraft AABB.
+     * Supports:
+     *  - org.joml.primitives.AABBd
+     *  - net.minecraft.world.phys.AABB
+     *  - Any object with public fields minX/minY/minZ/maxX/maxY/maxZ
+     */
+    private static AABB tryGetShipWorldAabb(Object ship) {
+        Method getter = SHIP_WORLD_AABB_GETTER.computeIfAbsent(ship.getClass(), cls -> resolveShipWorldAabbGetter(cls));
+        if (getter == null) return null;
+
+        try {
+            Object out = getter.invoke(ship);
+            if (out == null) return null;
+
+            if (out instanceof AABB mc) {
+                return mc;
+            }
+
+            // AABBd
+            if (out.getClass().getName().equals("org.joml.primitives.AABBd")) {
+                // AABBd has fields: minX/minY/minZ/maxX/maxY/maxZ (public doubles)
+                double minX = out.getClass().getField("minX").getDouble(out);
+                double minY = out.getClass().getField("minY").getDouble(out);
+                double minZ = out.getClass().getField("minZ").getDouble(out);
+                double maxX = out.getClass().getField("maxX").getDouble(out);
+                double maxY = out.getClass().getField("maxY").getDouble(out);
+                double maxZ = out.getClass().getField("maxZ").getDouble(out);
+                return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
+            }
+
+            // Generic field-based AABB-ish
             try {
-                Method m = obj.getClass().getMethod(name);
-                m.setAccessible(true);
-                Object res = m.invoke(obj);
-                if (res != null) return res.toString();
-            } catch (Throwable ignored) {}
+                double minX = out.getClass().getField("minX").getDouble(out);
+                double minY = out.getClass().getField("minY").getDouble(out);
+                double minZ = out.getClass().getField("minZ").getDouble(out);
+                double maxX = out.getClass().getField("maxX").getDouble(out);
+                double maxY = out.getClass().getField("maxY").getDouble(out);
+                double maxZ = out.getClass().getField("maxZ").getDouble(out);
+                return new AABB(minX, minY, minZ, maxX, maxY, maxZ);
+            } catch (Exception ignored) {}
+
+        } catch (Exception e) {
+            if (VS_DEBUG) System.out.println("[WT][VS] ship AABB getter failed: " + e);
         }
         return null;
     }
 
-
-    public static boolean isAnyShipAtPos(Level level, BlockPos pos) {
+    /** Heuristic: find a no-arg method on ship class that likely returns world AABB / world bounds. */
+    private static Method resolveShipWorldAabbGetter(Class<?> shipClass) {
         try {
-            Object ship = getShipManagingPos(level, pos);
-            if (ship != null) {
-                System.out.println("[DEBUG_LOG] Ship detected via getShipManagingPos at " + pos + ": " + ship);
-                return true;
-            }
+            Method best = null;
 
-            // Fallback: Check if any ship's AABB intersects this block position
-            // getShipsIntersecting(level, AABB)
-            Iterable<?> ships = getShipsIntersecting(level, new net.minecraft.world.phys.AABB(pos));
-            if (ships != null) {
-                Iterator<?> it = ships.iterator();
-                if (it.hasNext()) {
-                    System.out.println("[DEBUG_LOG] Ship detected via getShipsIntersecting at " + pos);
-                    return true;
+            for (Method m : shipClass.getMethods()) {
+                if (m.getParameterCount() != 0) continue;
+                String ret = m.getReturnType().getName();
+                String name = m.getName().toLowerCase();
+
+                boolean returnsAabb = ret.equals("org.joml.primitives.AABBd") || ret.equals("net.minecraft.world.phys.AABB");
+                if (!returnsAabb) continue;
+
+                // Prefer world-space AABB getters
+                int score = 0;
+                if (name.contains("world")) score += 5;
+                if (name.contains("aabb") || name.contains("bounds") || name.contains("bounding")) score += 3;
+                if (name.contains("ship")) score += 1;
+
+                if (best == null || score > 0) {
+                    best = m;
+                    if (score >= 8) break; // good enough
                 }
             }
 
-        } catch (Exception e) {
-            System.out.println("[DEBUG_LOG] Exception in isAnyShipAtPos at " + pos + ": " + e);
-            e.printStackTrace();
-        }
-        return false;
-    }
-
-    private static Iterable<?> getShipsIntersecting(Level level, net.minecraft.world.phys.AABB aabb) throws Exception {
-        if (getShipsIntersecting == null) {
-            Class<?> cls = Class.forName(VS_GAME_UTILS);
-            // VSGameUtilsKt.getShipsIntersecting(Level level, AABB aabb)
-            getShipsIntersecting = cls.getMethod("getShipsIntersecting", Level.class, net.minecraft.world.phys.AABB.class);
-            getShipsIntersecting.setAccessible(true);
-        }
-        return (Iterable<?>) getShipsIntersecting.invoke(null, level, aabb);
-    }
-
-    private static Object getShipManagingPos(Level level, BlockPos pos) throws Exception {
-        if (getShipManagingPos == null) {
-            Class<?> cls = Class.forName(VS_GAME_UTILS);
-            // VSGameUtilsKt.getShipManagingPos(Level level, BlockPos pos)
-            getShipManagingPos = cls.getMethod("getShipManagingPos", Level.class, BlockPos.class);
-            getShipManagingPos.setAccessible(true);
-        }
-        return getShipManagingPos.invoke(null, level, pos);
-    }
-
-    private static Object getShipObjectWorld(Level level) throws Exception {
-        if (getShipObjectWorld == null) {
-            Class<?> cls = Class.forName(VS_GAME_UTILS);
-            getShipObjectWorld = cls.getMethod("getShipObjectWorld", Level.class);
-            getShipObjectWorld.setAccessible(true);
-        }
-        return getShipObjectWorld.invoke(null, level);
-    }
-
-    private static Iterable<?> getAllShips(Object shipWorld) throws Exception {
-        if (getAllShips == null) {
-            getAllShips = shipWorld.getClass().getMethod("getAllShips");
-            getAllShips.setAccessible(true);
-        }
-        return (Iterable<?>) getAllShips.invoke(shipWorld);
-    }
-
-    private static Vec3 getCenterOfMassInWorld(Object ship) throws Exception {
-        // We want the transform to get the center of mass in world coordinates
-        // Ship has getTransform() which returns ShipTransform
-        // ShipTransform has getCenterOfMassInWorld()
-        
-        Method getTransform = ship.getClass().getMethod("getTransform");
-        getTransform.setAccessible(true);
-        Object transform = getTransform.invoke(ship);
-        if (transform == null) {
-            System.out.println("[DEBUG_LOG] transform is null for ship " + ship);
-            return null;
-        }
-
-        // Try getCenterOfMassInWorld first
-        Object vec = null;
-        try {
-            Method getCOM = transform.getClass().getMethod("getCenterOfMassInWorld");
-            getCOM.setAccessible(true);
-            vec = getCOM.invoke(transform);
-        } catch (NoSuchMethodException e) {
-            // Fallback: inertiaData might still be useful if Transform doesn't have it directly
-            System.out.println("[DEBUG_LOG] getCenterOfMassInWorld not found on transform, trying inertiaData");
-            Method getInertia = ship.getClass().getMethod("getInertiaData");
-            getInertia.setAccessible(true);
-            Object inertia = getInertia.invoke(ship);
-            if (inertia != null) {
-                Method getCOM = inertia.getClass().getMethod("getCenterOfMassInWorld");
-                getCOM.setAccessible(true);
-                vec = getCOM.invoke(inertia);
+            if (best != null) {
+                best.setAccessible(true);
+                if (VS_DEBUG) System.out.println("[WT][VS] Using ship AABB getter: " + shipClass.getName() + "#" + best.getName());
+                return best;
             }
-        }
+        } catch (Exception ignored) {}
 
-        if (vec == null) {
-            System.out.println("[DEBUG_LOG] COM vec is null for ship " + ship);
-            return null;
-        }
-
-        return new Vec3(callVec(vec, 'x'), callVec(vec, 'y'), callVec(vec, 'z'));
+        if (VS_DEBUG) System.out.println("[WT][VS] No ship AABB getter found for " + shipClass.getName());
+        return null;
     }
 
-    private static double callVec(Object vec, char axis) throws Exception {
-        Method m;
-        String methodName = String.valueOf(axis); // JOML often uses x(), y(), z()
+    // ----------------------------
+    // Methods used elsewhere in your mod
+    // ----------------------------
+
+    public static String getShipName(Object ship) {
+        if (ship == null) return "Unknown Ship";
         try {
-            m = vec.getClass().getMethod(methodName);
-        } catch (NoSuchMethodException e) {
-            // Fallback to getX(), getY(), getZ()
-            methodName = "get" + Character.toUpperCase(axis);
-            m = vec.getClass().getMethod(methodName);
-        }
-        m.setAccessible(true);
-        return ((Number) m.invoke(vec)).doubleValue();
+            for (String mName : new String[]{"getName", "getShipName", "name", "getSlug", "getId", "getShipId"}) {
+                try {
+                    Method m = ship.getClass().getMethod(mName);
+                    m.setAccessible(true);
+                    Object v = m.invoke(ship);
+                    if (v != null) return String.valueOf(v);
+                } catch (NoSuchMethodException ignored) {}
+            }
+            for (String fName : new String[]{"name", "shipName", "slug"}) {
+                try {
+                    var f = ship.getClass().getField(fName);
+                    f.setAccessible(true);
+                    Object v = f.get(ship);
+                    if (v != null) return String.valueOf(v);
+                } catch (NoSuchFieldException ignored) {}
+            }
+        } catch (Exception ignored) {}
+        return ship.getClass().getSimpleName();
+    }
+
+    public static Vec3 toWorldCoordinates(Level level, Vec3 shipyardPos) {
+        if (level == null || shipyardPos == null) return shipyardPos;
+        try {
+            if (m_toWorldCoordinates == null) {
+                m_toWorldCoordinates = findStatic2ParamFuzzy("toWorldCoordinates", "toWorld", Vec3.class);
+            }
+            Object out = m_toWorldCoordinates.invoke(null, level, shipyardPos);
+            if (out instanceof Vec3 v) return v;
+        } catch (Exception ignored) {}
+        return shipyardPos;
     }
 }

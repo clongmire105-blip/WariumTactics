@@ -1,8 +1,8 @@
 package com.grenadeMod;
 
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraft.world.item.Rarity;
+import com.grenadeMod.compat.ks23.Ks23AnimatedItem;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -62,18 +62,49 @@ public class ModItems {
             "cigarettes_box8",
             () -> new Item(new Item.Properties().durability(8))
     );
-    
+
     public static final RegistryObject<Item> IGLA = ITEMS.register(
             "igla",
             () -> new IglaItem(new Item.Properties().stacksTo(1))
     );
 
-    // TV missile controller (placeholder: stick)
     public static final RegistryObject<Item> TV_MISSILE_CONTROLLER = ITEMS.register(
             "tv_missile_controller",
             () -> new com.grenadeMod.compat.tvmissile.TvMissileControllerItem(new Item.Properties().stacksTo(1))
     );
 
+    // NEW AMMO: 4-gauge buckshot
+    public static final RegistryObject<Item> FOUR_GAUGE_BUCKSHOT = ITEMS.register(
+            "four_gauge_buckshot",
+            () -> new Item(new Item.Properties().stacksTo(16))
+    );
+
+    // NEW AMMO: 4-gauge empty shell (crafting base + ejected casing)
+    public static final RegistryObject<Item> FOUR_GAUGE_EMPTY = ITEMS.register(
+            "four_gauge_empty",
+            () -> new Item(new Item.Properties().stacksTo(64))
+    );
+
+    // NEW AMMO: 4-gauge variants
+    public static final RegistryObject<Item> FOUR_GAUGE_FLECHETTE = ITEMS.register(
+            "four_gauge_flechette",
+            () -> new Item(new Item.Properties().stacksTo(16))
+    );
+
+    public static final RegistryObject<Item> FOUR_GAUGE_ZVEZDA = ITEMS.register(
+            "four_gauge_zvezda",
+            () -> new Item(new Item.Properties().stacksTo(16))
+    );
+
+    public static final RegistryObject<Item> FOUR_GAUGE_SLUG = ITEMS.register(
+            "four_gauge_slug",
+            () -> new Item(new Item.Properties().stacksTo(16))
+    );
+
+    public static final RegistryObject<Item> KS23 = ITEMS.register(
+            "ks23",
+            Ks23AnimatedItem::new
+    );
 
     public static void register(IEventBus modEventBus) {
         ITEMS.register(modEventBus);

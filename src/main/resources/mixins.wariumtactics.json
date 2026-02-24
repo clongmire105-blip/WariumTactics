@@ -10,7 +10,10 @@
     "LACFireScriptAmmoPoolMixin",
     "RACFireScriptAmmoPoolMixin",
     "RocketEntityGuidanceMixin",
-    "StrikeSpearHeavyImpactMixin"
+    "RocketEntityHeavyImpactMixin",
+    "SmallRocketFlightProcedureHeavyStrikeMixin",
+    "StrikeSpearHeavyImpactMixin",
+    "SolarGeneratorTickProcedureMixin"
   ],
   "client": [],
   "injectors": {

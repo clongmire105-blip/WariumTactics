@@ -156,7 +156,7 @@ public class WeaponLinkHandler {
             if (!wasAlreadyLinked) {
                 var player = server.getPlayerList().getPlayer(p.playerId);
                 if (player != null) {
-                    player.displayClientMessage(Component.literal("Linked Successfully!").withStyle(ChatFormatting.GREEN), true);
+                    player.displayClientMessage(Component.literal("Linked Successfully!").withStyle(ChatFormatting.GOLD), true);
                 }
             }
 

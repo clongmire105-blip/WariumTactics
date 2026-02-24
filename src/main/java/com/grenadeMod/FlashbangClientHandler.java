@@ -44,6 +44,20 @@ public class FlashbangClientHandler {
             soundManager.play(tinnitusSoundInstance);
         }
     }
+/**
+ * Flash-only (no tinnitus / no muting). Used by 4-Gauge Zvezda.
+ */
+public static void receiveFlashOnly(int duration, float strength) {
+    flashDuration = duration;
+    maxFlashDuration = duration;
+    muteDuration = 0;
+    maxMuteDuration = 0;
+    flashStrength = strength;
+    isMutingActive = false;
+    // intentionally no sound changes
+}
+
+
 
     public static int getFlashDuration() {
         return flashDuration;

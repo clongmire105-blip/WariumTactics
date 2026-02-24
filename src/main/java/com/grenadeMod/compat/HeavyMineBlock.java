@@ -24,12 +24,13 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * Heavy mine that detonates when:
- *  - a Valkyrien Skies ship passes above it.
+ * Heavy mine that detonates when a Valkyrien Skies ship is near it.
+ *
+ * Dedicated-server safe: detection uses reflection and does not rely on client-only VS codepaths.
  */
 public class HeavyMineBlock extends Block {
 
-    public static final net.minecraft.world.level.block.state.properties.IntegerProperty DELAY = 
+    public static final net.minecraft.world.level.block.state.properties.IntegerProperty DELAY =
             net.minecraft.world.level.block.state.properties.IntegerProperty.create("delay", 0, 9);
 
     // Hitbox: low, squat mine in the middle of the block
@@ -40,10 +41,25 @@ public class HeavyMineBlock extends Block {
 
     /**
      * Explosion strength equivalent to your "heavy ordnance bomb" from Warium.
-     * Set this to match whatever value you use there.
-     * (Vanilla TNT is 4.0F for reference.)
      */
     private static final float HEAVY_ORDNANCE_POWER = 12.0F;
+
+    /**
+     * Ship detection volume.
+     *
+     * The user request: "detect if a VS vehicle is in a one block radius of it".
+     * We interpret that as 1-block horizontal radius around the mine.
+     *
+     * VS ships are usually above ground; verticalRadius covers that.
+     */
+    private static final double SHIP_DETECT_HORIZONTAL_RADIUS = 1.0D;
+    private static final double SHIP_DETECT_VERTICAL_RADIUS = 8.0D;
+
+    /**
+     * Polling interval (ticks).
+     * Keep this modest so detection is responsive on servers.
+     */
+    private static final int POLL_TICKS = 3;
 
     public HeavyMineBlock() {
         super(BlockBehaviour.Properties.of()
@@ -60,8 +76,6 @@ public class HeavyMineBlock extends Block {
         builder.add(DELAY);
     }
 
-    // ------- Shape / visuals -------
-
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return SHAPE;
@@ -74,8 +88,7 @@ public class HeavyMineBlock extends Block {
         super.onPlace(state, level, pos, oldState, moving);
 
         if (!level.isClientSide) {
-            // Start a polling loop: check for ships every 5 ticks
-            level.scheduleTick(pos, this, 5);
+            level.scheduleTick(pos, this, POLL_TICKS);
         }
     }
 
@@ -83,7 +96,7 @@ public class HeavyMineBlock extends Block {
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
         super.neighborChanged(state, level, pos, block, fromPos, isMoving);
         if (!level.isClientSide && state.getValue(DELAY) == 0) {
-            level.scheduleTick(pos, this, 5);
+            level.scheduleTick(pos, this, POLL_TICKS);
         }
     }
 
@@ -92,34 +105,32 @@ public class HeavyMineBlock extends Block {
         int currentDelay = state.getValue(DELAY);
 
         if (currentDelay == 1) {
-            // BOOM!
-            System.out.println("[DEBUG_LOG] HeavyMineBlock timer finished. Detonating at " + pos);
             explodeAsHeavyOrdnance(level, pos);
             return;
         }
 
         if (currentDelay > 1) {
-            // Counting down...
             level.setBlock(pos, state.setValue(DELAY, currentDelay - 1), 3);
-            level.scheduleTick(pos, this, 5);
+            level.scheduleTick(pos, this, POLL_TICKS);
             return;
         }
 
-        // Only trigger from VS ships nearby
-        boolean shipAtPos = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos);
-        boolean shipAbove1 = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos.above());
-        boolean shipAbove2 = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos.above(2));
-        boolean shipAbove3 = ValkyrienSkiesHelper.isAnyShipAtPos(level, pos.above(3));
-        
-        if (shipAtPos || shipAbove1 || shipAbove2 || shipAbove3) {
-            System.out.println("[DEBUG_LOG] Ship detected! Priming for 2 seconds (40 ticks)...");
-            // Set delay to 9. Next tick in 5 ticks will make it 8, etc. 
-            // 8 steps * 5 ticks = 40 ticks.
+        // Dedicated-server safe ship detection within 1-block radius
+        boolean shipNearby = ValkyrienSkiesHelper.isAnyShipWithin(
+                level,
+                pos,
+                SHIP_DETECT_HORIZONTAL_RADIUS,
+                SHIP_DETECT_VERTICAL_RADIUS
+        );
+
+        if (shipNearby) {
+            // Prime for ~2 seconds. DELAY counts down every POLL_TICKS.
+            // With POLL_TICKS=3, DELAY=14 would be 42 ticks. But property max is 9.
+            // We keep the original 9 and shorten poll interval to keep ~2s.
             level.setBlock(pos, state.setValue(DELAY, 9), 3);
-            level.scheduleTick(pos, this, 5);
+            level.scheduleTick(pos, this, POLL_TICKS);
         } else {
-            // Keep polling every 5 ticks for performance
-            level.scheduleTick(pos, this, 5);
+            level.scheduleTick(pos, this, POLL_TICKS);
         }
     }
 
@@ -132,45 +143,20 @@ public class HeavyMineBlock extends Block {
         double y = pos.getY() + 0.25D;
         double z = pos.getZ() + 0.5D;
 
-        // Play explosion sounds
-        // explosionlarge.ogg for nearby
-        // explosionlargefar.ogg for far away
-        
-        // Use ForgeRegistries to get existing sounds from the 'warium' namespace
         SoundEvent explosionLarge = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("warium", "explosionlarge"));
         SoundEvent explosionLargeFar = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("warium", "explosionlargefar"));
 
-        // Play sounds on the server so they are synced to clients
         if (explosionLarge != null) {
             level.playSound(null, x, y, z, explosionLarge, SoundSource.BLOCKS, 4.0F, 1.0F);
-        } else {
-            // Fallback check: maybe it's under crusty_chunks?
-            SoundEvent fallbackNear = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("crusty_chunks", "explosion"));
-            if (fallbackNear != null) {
-                level.playSound(null, x, y, z, fallbackNear, SoundSource.BLOCKS, 4.0F, 1.0F);
-            } else {
-                System.out.println("[DEBUG_LOG] Could not find sound warium:explosionlarge or crusty_chunks:explosion");
-            }
         }
-
         if (explosionLargeFar != null) {
             level.playSound(null, x, y, z, explosionLargeFar, SoundSource.BLOCKS, 10.0F, 1.0F);
-        } else {
-            // Fallback check: maybe it's under crusty_chunks?
-            SoundEvent fallbackFar = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("crusty_chunks", "farblast"));
-            if (fallbackFar != null) {
-                level.playSound(null, x, y, z, fallbackFar, SoundSource.BLOCKS, 10.0F, 1.0F);
-            } else {
-                System.out.println("[DEBUG_LOG] Could not find sound warium:explosionlargefar or crusty_chunks:farblast");
-            }
         }
 
-        // Remove the mine block before/after the explosion
         level.removeBlock(pos, false);
 
-        // Strong explosion, using the Warium "Block Buster" explosion type
         level.explode(
-                null,           // no specific entity source
+                null,
                 x, y, z,
                 HEAVY_ORDNANCE_POWER,
                 WariumHelper.getBlockBusterInteraction()

@@ -3,6 +3,7 @@ package com.grenadeMod.compat.camera;
 import com.grenadeMod.ModBlocks;
 import com.grenadeMod.ModEntities;
 import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.compat.ValkyrienSkiesHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -104,18 +105,34 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
         sp.startRiding(seat, true);
 
         Direction facing = state.getValue(FACING);
-        Vec3 spawn = Vec3.atCenterOf(pos);
 
-        CameraEntity cam = new CameraEntity(ModEntities.CAMERA_ENTITY.get(), serverLevel);
-        cam.setPos(spawn.x, spawn.y, spawn.z);
+// Spawn at the *world* position of this block (important for VS ships / shipyard transforms).
+Vec3 shipyardCenter = Vec3.atCenterOf(pos);
+Vec3 worldCenter = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardCenter);
 
-        // Locked orientation based on block facing.
-        float lockedYaw = facing.toYRot();
-        float lockedPitch = 0.0f;
-        cam.setLocked(true, lockedYaw, lockedPitch);
-        cam.applyLook(lockedYaw, lockedPitch);
+CameraEntity cam = new CameraEntity(ModEntities.CAMERA_ENTITY.get(), serverLevel);
+cam.setAnchorPos(pos); // follow this block forever (including on ships)
+cam.setPos(worldCenter.x, worldCenter.y, worldCenter.z);
 
-        cam.setOwner(sp);
+// Locked *base* orientation based on block facing, transformed through VS if needed.
+Vec3 localFwd = new Vec3(facing.getStepX(), 0.0, facing.getStepZ());
+Vec3 shipyardAhead = shipyardCenter.add(localFwd);
+Vec3 worldAhead = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardAhead);
+Vec3 w = worldAhead.subtract(worldCenter);
+
+double dx = w.x;
+double dz = w.z;
+if (dx * dx + dz * dz < 1.0e-6) {
+    dx = facing.getStepX();
+    dz = facing.getStepZ();
+}
+
+float lockedYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+float lockedPitch = 0.0f;
+
+cam.setLocked(true, lockedYaw, lockedPitch);
+cam.applyLook(lockedYaw, lockedPitch);
+cam.setOwner(sp);
         serverLevel.addFreshEntity(cam);
 
         sp.setCamera(cam);

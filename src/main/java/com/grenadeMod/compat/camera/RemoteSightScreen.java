@@ -6,6 +6,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.lang.reflect.Field;
+
 /**
  * Overlay screen for remote-sight mode.
  *
@@ -15,6 +17,17 @@ import net.minecraft.network.chat.Component;
  *  - Renders yaw/pitch above the hotbar
  */
 public class RemoteSightScreen extends Screen {
+
+    private void enablePassEvents() {
+        try {
+            Field f = Screen.class.getDeclaredField("passEvents");
+            f.setAccessible(true);
+            f.setBoolean(this, true);
+        } catch (Throwable ignored) {
+            // field may not exist in this mapping; fine.
+        }
+    }
+
 
     // Maximum angle deflection derived from cursor position.
     // This will later be driven by weapon limits, but it feels like a decent "tank sight" default.
@@ -36,6 +49,7 @@ public class RemoteSightScreen extends Screen {
 
     @Override
     protected void init() {
+        enablePassEvents();
         super.init();
         RemoteSightClientState.resetToCenter();
     }

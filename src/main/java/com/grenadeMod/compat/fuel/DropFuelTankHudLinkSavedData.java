@@ -47,6 +47,35 @@ public class DropFuelTankHudLinkSavedData extends SavedData {
         }
     }
 
+
+    /**
+     * Prune only the link set for a specific control node.
+     *
+     * IMPORTANT: only prune when chunks are loaded to avoid forced chunk loads and to avoid
+     * deleting links just because something is temporarily unloaded.
+     */
+    public void pruneInvalidFor(ServerLevel level, BlockPos controlPos) {
+        Set<BlockPos> tanks = links.get(controlPos);
+        if (tanks == null) return;
+
+        boolean changed = false;
+
+        if (level.hasChunkAt(controlPos) && level.getBlockState(controlPos).isAir()) {
+            links.remove(controlPos);
+            setDirty();
+            return;
+        }
+
+        changed = tanks.removeIf(p -> level.hasChunkAt(p) && level.getBlockState(p).isAir());
+
+        if (tanks.isEmpty()) {
+            links.remove(controlPos);
+            changed = true;
+        }
+
+        if (changed) setDirty();
+    }
+
     public void pruneInvalid(ServerLevel level) {
         boolean dirty = false;
         Iterator<Map.Entry<BlockPos, Set<BlockPos>>> it = links.entrySet().iterator();

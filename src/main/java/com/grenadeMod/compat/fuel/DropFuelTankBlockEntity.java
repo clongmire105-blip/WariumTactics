@@ -33,6 +33,10 @@ public class DropFuelTankBlockEntity extends BlockEntity {
 
     public static final int CAPACITY_MB = 3000;
     private static final int TRANSFER_PER_TICK = 20; // mB/tick
+    private static final int TRANSFER_INTERVAL_TICKS = 5; // run transfer 1/5 ticks (staggered)
+
+    private static final ResourceLocation INPUT_BLOCK_ID = new ResourceLocation("crusty_chunks", "fuel_tank_input");
+    private static net.minecraft.world.level.block.Block INPUT_BLOCK;
 
     // NBT keys
     private static final String NBT_TANK = "fluidTank";
@@ -86,6 +90,15 @@ public int fillInternal(FluidStack stack, boolean execute) {
         return tank.fill(stack, execute ? IFluidHandler.FluidAction.EXECUTE : IFluidHandler.FluidAction.SIMULATE);
     }
 
+
+    private static net.minecraft.world.level.block.Block getInputBlock() {
+        // Lazy resolve to avoid classloading order issues
+        if (INPUT_BLOCK == null) {
+            INPUT_BLOCK = ForgeRegistries.BLOCKS.getValue(INPUT_BLOCK_ID);
+        }
+        return INPUT_BLOCK;
+    }
+
     public ItemStack toItemStack() {
         ItemStack stack = new ItemStack(ModBlocks.DROP_FUEL_TANK_ITEM.get());
         CompoundTag beTag = stack.getOrCreateTagElement("BlockEntityTag");
@@ -103,6 +116,10 @@ public int fillInternal(FluidStack stack, boolean execute) {
         if (level == null) return;
         if (tank.isEmpty()) return;
 
+        // Stagger + throttle work to reduce per-tick capability lookups and networking.
+        // This dramatically reduces server cost when many tanks exist.
+        if (((level.getGameTime() + (worldPosition.asLong() & 0xF)) % TRANSFER_INTERVAL_TICKS) != 0) return;
+
         // Compute linked input position, if present.
         CompoundTag pd = getPersistentData();
         if (!pd.contains(NBT_CONN_X) || !pd.contains(NBT_CONN_Y) || !pd.contains(NBT_CONN_Z)) return;
@@ -113,10 +130,10 @@ public int fillInternal(FluidStack stack, boolean execute) {
 
         BlockPos inputPos = worldPosition.offset(-dx, -dy, -dz);
 
-        // Must be the intended target block ID.
+        // Must be the intended target block (avoid registry lookups each tick).
         var bs = level.getBlockState(inputPos);
-        ResourceLocation bid = ForgeRegistries.BLOCKS.getKey(bs.getBlock());
-        if (bid == null || !bid.toString().equals("crusty_chunks:fuel_tank_input")) return;
+        var inputBlock = getInputBlock();
+        if (inputBlock == null || bs.getBlock() != inputBlock) return;
 
         BlockEntity inputBe = level.getBlockEntity(inputPos);
         if (inputBe == null) return;
@@ -131,7 +148,7 @@ public int fillInternal(FluidStack stack, boolean execute) {
             // Only transfer if target empty or same fluid
             if (!target.isEmpty() && !target.isFluidEqual(our)) return;
 
-            int toMove = Math.min(TRANSFER_PER_TICK, our.getAmount());
+            int toMove = Math.min(TRANSFER_PER_TICK * TRANSFER_INTERVAL_TICKS, our.getAmount());
             FluidStack offer = new FluidStack(our, toMove);
 
             int accepted = handler.fill(offer, IFluidHandler.FluidAction.SIMULATE);
@@ -145,11 +162,7 @@ public int fillInternal(FluidStack stack, boolean execute) {
             setChanged();
             inputBe.setChanged();
 
-            // Sync both blocks
-            BlockState s1 = level.getBlockState(worldPosition);
-            BlockState s2 = level.getBlockState(inputPos);
-            level.sendBlockUpdated(worldPosition, s1, s1, 3);
-            level.sendBlockUpdated(inputPos, s2, s2, 3);
+            // No per-tick block updates: HUD reads are server-authoritative and clients don't need BE sync every tick.
         });
     }
 

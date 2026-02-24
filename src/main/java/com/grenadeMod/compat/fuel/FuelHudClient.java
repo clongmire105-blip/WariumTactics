@@ -86,7 +86,7 @@ public class FuelHudClient {
 
         // Throttle fuel summary requests (every 10 ticks) or when control node changes
         long gt = mc.level.getGameTime();
-        if (gt - lastRequestGameTime >= 10
+        if (gt - lastRequestGameTime >= 20
             || FuelClientState.lastControlPos == null
             || !FuelClientState.lastControlPos.equals(controlPos)) {
 

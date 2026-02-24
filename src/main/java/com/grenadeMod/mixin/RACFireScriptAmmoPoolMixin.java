@@ -16,6 +16,6 @@ public class RACFireScriptAmmoPoolMixin {
 
     @Inject(method = "execute", at = @At("HEAD"), remap = false)
     private static void wariumtactics$consolidateDrums(LevelAccessor world, double x, double y, double z, BlockState blockstate, CallbackInfo ci) {
-        AutocannonDrumAmmoPool.consolidateForCannon(world, x, y, z);
+        AutocannonDrumAmmoPool.refillFeeder(world, x, y, z, 200);
     }
 }

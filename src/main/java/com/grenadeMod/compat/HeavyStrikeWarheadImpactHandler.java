@@ -5,6 +5,7 @@ import com.wariumapi.ballistics.ImpactContext;
 import com.wariumapi.event.ProjectileImpactEvent;
 import net.mcreator.crustychunks.entity.RocketEntity;
 import net.mcreator.crustychunks.entity.StrikeSpearProjectileEntity;
+import net.mcreator.crustychunks.procedures.GiantExplosionProcedure;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.Level.ExplosionInteraction;
@@ -49,10 +50,8 @@ public final class HeavyStrikeWarheadImpactHandler {
 
         Vec3 hit = ctx.hitPos();
 
-        // Heavier detonation than stock strike spear.
-        // Two-layer blast: one that breaks blocks and one "visual" blast without block damage.
-        level.explode(null, hit.x, hit.y, hit.z, 8.0f, ExplosionInteraction.TNT);
-        level.explode(null, hit.x, hit.y, hit.z, 12.0f, ExplosionInteraction.NONE);
+        // Payload: match CrustyChunks "Block Buster" impact (GiantExplosionProcedure)
+        GiantExplosionProcedure.execute(level, hit.x, hit.y, hit.z);
 
         // Ensure the projectile is gone.
         proj.discard();

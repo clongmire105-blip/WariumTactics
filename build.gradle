@@ -124,7 +124,7 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // --- Warium ecosystem & physics stack (via Modrinth) ---
-    implementation "maven.modrinth:warium:1.2.6b"
+    implementation "maven.modrinth:warium:1.2.7"
     implementation "maven.modrinth:valkyrien-warium:0.3.1"
 
     // VS2 (Forge)
@@ -146,6 +146,11 @@ dependencies {
 
     // Warium API (shipped in /libs in this project)
     compileOnly files('libs/warium-api-1.0.0.jar')
+    // GeckoLib (local jar in /libs)
+    implementation fg.deobf(files('libs/geckolib-forge-1.20.1-4.8.3.jar'))
+    // RPL (Ritchie's Projectile Library) - local jar in /libs
+    implementation fg.deobf(files('libs/ritchiesprojectilelib-2.1.1-mc.1.20.1-forge.jar'))
+
 
 }
 

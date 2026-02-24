@@ -74,6 +74,11 @@ public final class ClientModEvents {
                     RadarSlugFilterFeature.RADAR_MENU.get(),
                     RadarSlugFilterClient.Screen::new
             );
+
+            MenuScreens.register(
+                    com.grenadeMod.compat.RadarTransponderFeature.TRANSPONDER_MENU.get(),
+                    com.grenadeMod.compat.RadarTransponderClient.Screen::new
+            );
         });
     }
 }

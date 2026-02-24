@@ -48,6 +48,26 @@ public class FuelTankLinkSavedData extends SavedData {
         }
     }
 
+
+    /**
+     * Prune only the link set for a specific control node.
+     *
+     * IMPORTANT: we only consider positions "invalid" if their chunk is currently loaded AND
+     * the block entity is missing. This avoids forcing chunk loads (which can cause server lag)
+     * and avoids deleting links just because a chunk is temporarily unloaded.
+     */
+    public void pruneInvalidFor(ServerLevel level, BlockPos controlPos) {
+        Set<BlockPos> tanks = links.get(controlPos);
+        if (tanks == null || tanks.isEmpty()) return;
+
+        boolean changed = tanks.removeIf(p -> level.hasChunkAt(p) && level.getBlockEntity(p) == null);
+        if (tanks.isEmpty()) {
+            links.remove(controlPos);
+            changed = true;
+        }
+        if (changed) setDirty();
+    }
+
     public void pruneInvalid(ServerLevel level) {
         // Remove any tank positions that are no longer loaded / no longer exist.
         Iterator<Map.Entry<BlockPos, Set<BlockPos>>> it = links.entrySet().iterator();
@@ -56,7 +76,7 @@ public class FuelTankLinkSavedData extends SavedData {
         while (it.hasNext()) {
             Map.Entry<BlockPos, Set<BlockPos>> e = it.next();
             Set<BlockPos> tanks = e.getValue();
-            tanks.removeIf(p -> level.getBlockEntity(p) == null);
+            tanks.removeIf(p -> level.hasChunkAt(p) && level.getBlockEntity(p) == null);
             if (tanks.isEmpty()) {
                 it.remove();
                 dirty = true;

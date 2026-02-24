@@ -18,8 +18,23 @@ license="${mod_license}"
 
 [[dependencies.wariumtactics]]
     modId="crusty_chunks"
-    mandatory=false
+    mandatory=true
     versionRange="[0,)"
+    ordering="NONE"
+    side="BOTH"
+
+
+[[dependencies.wariumtactics]]
+    modId="ritchiesprojectilelib"
+    mandatory=true
+    versionRange="[2.1.1,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.wariumtactics]]
+    modId="geckolib"
+    mandatory=true
+    versionRange="[4.8.3,)"
     ordering="NONE"
     side="BOTH"
 
