@@ -77,16 +77,28 @@ public class ValkyrienSkiesHelper {
         Class<?> cls = utilsClass();
         Class<?> runtime = level.getClass();
 
+        Method levelParamFallback = null;
+
         for (Method m : cls.getMethods()) {
             if (!m.getName().equals(preferredName)) continue;
             Class<?>[] p = m.getParameterTypes();
             if (p.length != 1) continue;
 
-            // parameter can be Level, ServerLevel, ClientLevel, etc.
-            if (p[0].isAssignableFrom(runtime) || Level.class.isAssignableFrom(p[0]) || p[0].isAssignableFrom(Level.class)) {
+            // Exact/runtime-compatible first (e.g., ServerLevel when running dedicated server).
+            if (p[0].isAssignableFrom(runtime)) {
                 m.setAccessible(true);
                 return m;
             }
+
+            // Keep a generic Level overload as fallback, but don't select it over a runtime match.
+            if (p[0] == Level.class) {
+                levelParamFallback = m;
+            }
+        }
+
+        if (levelParamFallback != null) {
+            levelParamFallback.setAccessible(true);
+            return levelParamFallback;
         }
 
         // fallback: any 1-param overload with the right name
@@ -205,6 +217,64 @@ public class ValkyrienSkiesHelper {
     /** Backwards-compatible alias used by older code. */
     public static boolean isAnyShipAtPos(Level level, BlockPos pos) {
         return isAnyShipWithin(level, pos, 0.0, 0.0);
+    }
+
+    /** Resolve the ship managing a world position, using robust dedicated-server-safe fallbacks. */
+    public static Object tryResolveShipAtPos(Level level, BlockPos pos) {
+        if (level == null || pos == null) return null;
+
+        try {
+            Object ship = getShipManagingPos(level, pos);
+            if (ship != null) return ship;
+        } catch (Exception ignored) {}
+
+        try {
+            AABB probe = new AABB(
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5
+            );
+
+            double r = 1.5;
+            for (int i = 0; i < 6; i++) {
+                Iterable<?> it = getShipsIntersecting(level, probe.inflate(r));
+                if (it != null) {
+                    Iterator<?> iter = it.iterator();
+                    if (iter.hasNext()) {
+                        Object ship = iter.next();
+                        if (ship != null) return ship;
+                    }
+                }
+                r *= 2.0;
+            }
+        } catch (Exception ignored) {}
+
+        return null;
+    }
+
+    /** Resolve a numeric VS ship id, or null when unavailable. */
+    public static Long tryResolveShipId(Level level, BlockPos pos) {
+        Object ship = tryResolveShipAtPos(level, pos);
+        if (ship == null) return null;
+
+        for (String methodName : new String[]{"getId", "getShipId", "id"}) {
+            try {
+                Method m = ship.getClass().getMethod(methodName);
+                m.setAccessible(true);
+                Object out = m.invoke(ship);
+                if (out instanceof Number n) return n.longValue();
+            } catch (Exception ignored) {}
+        }
+
+        for (String fieldName : new String[]{"id", "shipId"}) {
+            try {
+                var f = ship.getClass().getField(fieldName);
+                f.setAccessible(true);
+                Object out = f.get(ship);
+                if (out instanceof Number n) return n.longValue();
+            } catch (Exception ignored) {}
+        }
+
+        return null;
     }
 
     private static Object getShipManagingPos(Level level, BlockPos pos) throws Exception {

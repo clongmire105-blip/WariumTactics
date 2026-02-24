@@ -38,7 +38,6 @@ import net.minecraftforge.registries.RegistryObject;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import net.minecraft.world.phys.AABB;
 import java.util.function.Supplier;
 
 /**
@@ -283,7 +282,7 @@ public final class RadarTransponderFeature {
 
                 // ALSO: update ship-wide cache so IFF works regardless of where on the ship the radar lock point is.
                 // If we can resolve the ship that owns this radar block, store/remove its code in the cache.
-                Long shipId = tryResolveShipId(sp.level(), msg.radarPos);
+                Long shipId = ValkyrienSkiesHelper.tryResolveShipId(sp.level(), msg.radarPos);
                 if (shipId != null) {
                     if (sanitized.isEmpty()) {
                         SHIP_TRANSPONDER.remove(shipId);
@@ -340,7 +339,7 @@ public final class RadarTransponderFeature {
 
                 // Local transponder: prefer ship cache (distance independent), fallback to small scan.
                 String local = null;
-                Long localShipId = tryResolveShipId(level, msg.localKeyPos);
+                Long localShipId = ValkyrienSkiesHelper.tryResolveShipId(level, msg.localKeyPos);
                 if (localShipId != null) {
                     local = SHIP_TRANSPONDER.get(localShipId);
                 }
@@ -355,7 +354,7 @@ public final class RadarTransponderFeature {
                 // Target transponder: resolve target ship from lock coordinate and look up code in cache.
                 // This is not bound by distance between the lock point and the ship's radar block.
                 String target = null;
-                Long targetShipId = tryResolveShipId(level, msg.targetPos);
+                Long targetShipId = ValkyrienSkiesHelper.tryResolveShipId(level, msg.targetPos);
                 if (targetShipId != null) {
                     target = SHIP_TRANSPONDER.get(targetShipId);
                 }
@@ -432,87 +431,4 @@ public final class RadarTransponderFeature {
         return null;
     }
 
-    // ------------------------------------------------------------
-    // Valkyrien Skies (VS) ship resolution via reflection (server-safe)
-    // ------------------------------------------------------------
-    private static java.lang.reflect.Method VS_GET_SHIP_MANAGING_POS;
-    private static java.lang.reflect.Method VS_GET_SHIPS_INTERSECTING;
-
-    /**
-     * Try to resolve the VS ship id that "owns" a world position.
-     * Uses getShipManagingPos fast-path, then falls back to an AABB intersection query.
-     */
-    private static Long tryResolveShipId(Level level, BlockPos worldPos) {
-        try {
-            if (level == null || worldPos == null) return null;
-
-            Object ship = tryGetShipManagingPos(level, worldPos);
-            if (ship == null) {
-                ship = tryFindShipByIntersectingAabb(level, worldPos);
-            }
-            if (ship == null) return null;
-
-            // Ship id is typically available via getId(). Use reflection so we don't hard-depend on VS types.
-            try {
-                java.lang.reflect.Method m = ship.getClass().getMethod("getId");
-                Object id = m.invoke(ship);
-                if (id instanceof Number n) return n.longValue();
-            } catch (Throwable ignored) {}
-
-            // Fallback: try common method names.
-            for (String name : new String[]{"getShipId", "getId", "id"}) {
-                try {
-                    java.lang.reflect.Method m = ship.getClass().getMethod(name);
-                    Object id = m.invoke(ship);
-                    if (id instanceof Number n) return n.longValue();
-                } catch (Throwable ignored) {}
-            }
-        } catch (Throwable ignored) {
-            // keep null
-        }
-        return null;
-    }
-
-    private static Object tryGetShipManagingPos(Level level, BlockPos worldPos) {
-        try {
-            if (VS_GET_SHIP_MANAGING_POS == null) {
-                Class<?> clazz = Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt");
-                // getShipManagingPos(Level, BlockPos)
-                VS_GET_SHIP_MANAGING_POS = clazz.getMethod("getShipManagingPos", Level.class, BlockPos.class);
-                VS_GET_SHIP_MANAGING_POS.setAccessible(true);
-            }
-            return VS_GET_SHIP_MANAGING_POS.invoke(null, level, worldPos);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static Object tryFindShipByIntersectingAabb(Level level, BlockPos worldPos) {
-        try {
-            if (VS_GET_SHIPS_INTERSECTING == null) {
-                Class<?> clazz = Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt");
-                VS_GET_SHIPS_INTERSECTING = clazz.getMethod("getShipsIntersecting", Level.class, AABB.class);
-                VS_GET_SHIPS_INTERSECTING.setAccessible(true);
-            }
-
-            double cx = worldPos.getX() + 0.5;
-            double cy = worldPos.getY() + 0.5;
-            double cz = worldPos.getZ() + 0.5;
-
-            double r = 1.5;
-            for (int i = 0; i < 6; i++) {
-                AABB box = new AABB(cx - r, cy - r, cz - r, cx + r, cy + r, cz + r);
-                Object iterable = VS_GET_SHIPS_INTERSECTING.invoke(null, level, box);
-                if (iterable instanceof Iterable<?> it) {
-                    for (Object ship : it) {
-                        if (ship != null) return ship;
-                    }
-                }
-                r *= 2.0;
-            }
-        } catch (Throwable ignored) {
-            // keep null
-        }
-        return null;
-    }
 }
