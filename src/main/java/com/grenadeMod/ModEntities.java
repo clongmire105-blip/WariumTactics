@@ -61,13 +61,7 @@ public class ModEntities {
                     .updateInterval(1)
                     .build("camera_seat"));
 
-    // TV missile entity (BF-style guided)
-    public static final RegistryObject<EntityType<com.grenadeMod.compat.tvmissile.TvMissileEntity>> TV_MISSILE_ENTITY = ENTITIES.register("tv_missile",
-            () -> EntityType.Builder.<com.grenadeMod.compat.tvmissile.TvMissileEntity>of(com.grenadeMod.compat.tvmissile.TvMissileEntity::new, MobCategory.MISC)
-                    .sized(0.25F, 0.25F)
-                    .clientTrackingRange(128)
-                    .updateInterval(1)
-                    .build("tv_missile"));
+
 
 
     public static void register(IEventBus eventBus) {

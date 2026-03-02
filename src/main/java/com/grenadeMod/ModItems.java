@@ -68,10 +68,6 @@ public class ModItems {
             () -> new IglaItem(new Item.Properties().stacksTo(1))
     );
 
-    public static final RegistryObject<Item> TV_MISSILE_CONTROLLER = ITEMS.register(
-            "tv_missile_controller",
-            () -> new com.grenadeMod.compat.tvmissile.TvMissileControllerItem(new Item.Properties().stacksTo(1))
-    );
 
     // NEW AMMO: 4-gauge buckshot
     public static final RegistryObject<Item> FOUR_GAUGE_BUCKSHOT = ITEMS.register(

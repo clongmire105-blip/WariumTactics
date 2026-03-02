@@ -79,6 +79,11 @@ public final class ClientModEvents {
                     com.grenadeMod.compat.RadarTransponderFeature.TRANSPONDER_MENU.get(),
                     com.grenadeMod.compat.RadarTransponderClient.Screen::new
             );
+
+            MenuScreens.register(
+                    com.grenadeMod.compat.turret.TurretGravityFeature.GRAVITY_MENU.get(),
+                    com.grenadeMod.compat.turret.TurretGravityClient.Screen::new
+            );
         });
     }
 }

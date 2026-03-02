@@ -11,20 +11,20 @@
     "gui": {
       "parent": "item/generated",
       "textures": {
-        "layer0": "wariumtactics:item/ks23"
+        "layer0": "wariumtactics:item/ks23_item"
       },
       "gui_light": "front"
     },
     "ground": {
       "parent": "item/generated",
       "textures": {
-        "layer0": "wariumtactics:item/ks23"
+        "layer0": "wariumtactics:item/ks23_item"
       }
     },
     "fixed": {
       "parent": "item/generated",
       "textures": {
-        "layer0": "wariumtactics:item/ks23"
+        "layer0": "wariumtactics:item/ks23_item"
       }
     }
   }

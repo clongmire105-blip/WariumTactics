@@ -6,8 +6,6 @@ import com.grenadeMod.compat.camera.CameraEntity;
 import com.grenadeMod.compat.camera.RemoteSightClientState;
 import com.grenadeMod.compat.camera.CameraLookC2SPacket;
 import com.grenadeMod.compat.camera.StopViewingC2SPacket;
-import com.grenadeMod.compat.tvmissile.MissileControlC2SPacket;
-import com.grenadeMod.compat.tvmissile.TvMissileEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
@@ -232,19 +230,6 @@ public class ClientPossessionHandler {
             }
         }
 
-        if (camEnt instanceof TvMissileEntity missile) {
-            if (mc.options.keyShift.isDown()) {
-                ModNetworking.INSTANCE.sendToServer(new StopViewingC2SPacket());
-                return;
-            }
 
-            // Basic missile controls (unchanged)
-            // Missile look + detonate/fov control (matches MissileControlC2SPacket signature)
-            float yaw = mc.player.getYRot();
-            float pitch = mc.player.getXRot();
-            boolean detonate = mc.options.keyAttack.isDown();
-            float fov = missile.getMissileFov();
-            ModNetworking.INSTANCE.sendToServer(new MissileControlC2SPacket(missile.getId(), yaw, pitch, detonate, fov));
-        }
     }
 }

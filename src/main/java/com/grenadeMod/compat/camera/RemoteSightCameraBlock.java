@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.fml.ModList;
 
 /**
  * A "remote sight" camera:
@@ -108,7 +109,10 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
 
 // Spawn at the *world* position of this block (important for VS ships / shipyard transforms).
 Vec3 shipyardCenter = Vec3.atCenterOf(pos);
-Vec3 worldCenter = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardCenter);
+Vec3 worldCenter = shipyardCenter;
+if (ModList.get().isLoaded("valkyrienskies")) {
+    worldCenter = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardCenter);
+}
 
 CameraEntity cam = new CameraEntity(ModEntities.CAMERA_ENTITY.get(), serverLevel);
 cam.setAnchorPos(pos); // follow this block forever (including on ships)
@@ -117,7 +121,10 @@ cam.setPos(worldCenter.x, worldCenter.y, worldCenter.z);
 // Locked *base* orientation based on block facing, transformed through VS if needed.
 Vec3 localFwd = new Vec3(facing.getStepX(), 0.0, facing.getStepZ());
 Vec3 shipyardAhead = shipyardCenter.add(localFwd);
-Vec3 worldAhead = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardAhead);
+Vec3 worldAhead = shipyardAhead;
+if (ModList.get().isLoaded("valkyrienskies")) {
+    worldAhead = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardAhead);
+}
 Vec3 w = worldAhead.subtract(worldCenter);
 
 double dx = w.x;

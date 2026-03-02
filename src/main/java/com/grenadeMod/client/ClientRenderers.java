@@ -15,6 +15,5 @@ public class ClientRenderers {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e) {
         e.registerEntityRenderer(ModEntities.CAMERA_ENTITY.get(), NoopRenderer::new);
         e.registerEntityRenderer(ModEntities.CAMERA_SEAT_ENTITY.get(), NoopRenderer::new);
-        e.registerEntityRenderer(ModEntities.TV_MISSILE_ENTITY.get(), ThrownItemRenderer::new);
     }
 }

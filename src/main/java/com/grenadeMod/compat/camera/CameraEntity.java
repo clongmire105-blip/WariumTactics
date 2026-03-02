@@ -15,6 +15,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.network.NetworkHooks;
 
 import java.util.UUID;
@@ -58,7 +59,10 @@ public class CameraEntity extends Entity {
         BlockPos anchor = getAnchorPos();
         if (anchor != null) {
             Vec3 shipyardCenter = Vec3.atCenterOf(anchor);
-            Vec3 worldCenter = ValkyrienSkiesHelper.toWorldCoordinates(this.level(), shipyardCenter);
+            Vec3 worldCenter = shipyardCenter;
+            if (ModList.get().isLoaded("valkyrienskies")) {
+                worldCenter = ValkyrienSkiesHelper.toWorldCoordinates(this.level(), shipyardCenter);
+            }
 
             // Move without triggering physics
             this.setPos(worldCenter.x, worldCenter.y, worldCenter.z);
@@ -75,7 +79,10 @@ public class CameraEntity extends Entity {
 
                 Vec3 localFwd = new Vec3(facing.getStepX(), 0.0, facing.getStepZ());
                 Vec3 shipyardAhead = shipyardCenter.add(localFwd);
-                Vec3 worldAhead = ValkyrienSkiesHelper.toWorldCoordinates(this.level(), shipyardAhead);
+                Vec3 worldAhead = shipyardAhead;
+                if (ModList.get().isLoaded("valkyrienskies")) {
+                    worldAhead = ValkyrienSkiesHelper.toWorldCoordinates(this.level(), shipyardAhead);
+                }
                 Vec3 w = worldAhead.subtract(worldCenter);
 
                 double dx = w.x;

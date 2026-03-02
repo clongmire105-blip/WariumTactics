@@ -35,6 +35,7 @@ import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
@@ -400,12 +401,14 @@ public final class RadarSlugFilterFeature {
                 ServerPlayer sp = ctx.get().getSender();
                 if (sp == null) return;
                 
-                Iterable<?> ships = ValkyrienSkiesHelper.getLoadedShips(sp.level());
                 List<String> shipSlugs = new ArrayList<>();
-                for (Object ship : ships) {
-                    String name = ValkyrienSkiesHelper.getShipName(ship);
-                    if (name != null && !name.isEmpty()) {
-                        shipSlugs.add(name);
+                if (ModList.get().isLoaded("valkyrienskies")) {
+                    Iterable<?> ships = ValkyrienSkiesHelper.getLoadedShips(sp.level());
+                    for (Object ship : ships) {
+                        String name = ValkyrienSkiesHelper.getShipName(ship);
+                        if (name != null && !name.isEmpty()) {
+                            shipSlugs.add(name);
+                        }
                     }
                 }
                 NET.send(PacketDistributor.PLAYER.with(() -> sp), new ShipListS2C(shipSlugs));

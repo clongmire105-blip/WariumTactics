@@ -38,6 +38,9 @@ public class grenadeMod {
         // Register Radar Transponder (menus + packets via common setup)
         com.grenadeMod.compat.RadarTransponderFeature.init(modEventBus);
 
+        // Turret gravity menu
+        com.grenadeMod.compat.turret.TurretGravityFeature.init(modEventBus);
+
         // Register standard items
         ModItems.register(modEventBus);
 

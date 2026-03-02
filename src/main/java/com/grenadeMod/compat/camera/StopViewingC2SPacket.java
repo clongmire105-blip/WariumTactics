@@ -1,7 +1,6 @@
 package com.grenadeMod.compat.camera;
 
 import com.grenadeMod.compat.ModNetworking;
-import com.grenadeMod.compat.tvmissile.TvMissileEntity;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
@@ -43,18 +42,7 @@ public class StopViewingC2SPacket {
                 return;
             }
 
-            if (sp.getCamera() instanceof TvMissileEntity missile) {
-                // Abort -> detonate
-                missile.detonate();
-                sp.setCamera(sp);
-                ModNetworking.sendCameraViewTo(sp, sp.getId());
 
-                if (restorePosOnExit) {
-                    CameraViewState.restoreReturn(sp);
-                    CameraViewState.clearReturn(sp);
-                    CameraViewState.setViewing(sp, false);
-                }
-            }
         });
         ctx.get().setPacketHandled(true);
     }

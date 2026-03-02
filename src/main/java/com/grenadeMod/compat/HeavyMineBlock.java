@@ -22,6 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.fml.ModList;
 
 /**
  * Heavy mine that detonates when a Valkyrien Skies ship is near it.
@@ -115,13 +116,16 @@ public class HeavyMineBlock extends Block {
             return;
         }
 
-        // Dedicated-server safe ship detection within 1-block radius
-        boolean shipNearby = ValkyrienSkiesHelper.isAnyShipWithin(
-                level,
-                pos,
-                SHIP_DETECT_HORIZONTAL_RADIUS,
-                SHIP_DETECT_VERTICAL_RADIUS
-        );
+        // Only call into VS integration if Valkyrien Skies is actually loaded.
+        boolean shipNearby = false;
+        if (ModList.get().isLoaded("valkyrienskies")) {
+            shipNearby = ValkyrienSkiesHelper.isAnyShipWithin(
+                    level,
+                    pos,
+                    SHIP_DETECT_HORIZONTAL_RADIUS,
+                    SHIP_DETECT_VERTICAL_RADIUS
+            );
+        }
 
         if (shipNearby) {
             // Prime for ~2 seconds. DELAY counts down every POLL_TICKS.

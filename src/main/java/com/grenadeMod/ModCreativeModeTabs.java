@@ -27,7 +27,6 @@ public class ModCreativeModeTabs {
                         output.accept(ModItems.LIGHTER.get());
                         output.accept(ModItems.CIGARETTES.get());
                         output.accept(ModItems.IGLA.get());
-                        output.accept(ModItems.TV_MISSILE_CONTROLLER.get());
 
                         // NEW AMMO
                         output.accept(ModItems.FOUR_GAUGE_BUCKSHOT.get());
