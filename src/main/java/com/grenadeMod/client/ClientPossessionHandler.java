@@ -234,9 +234,6 @@ public class ClientPossessionHandler {
                 mc.options.keyJump.setDown(false);
                 mc.options.keySprint.setDown(false);
 
-                // Optional: block mouse buttons client-side too (server already cancels interaction).
-                mc.options.keyAttack.setDown(false);
-                mc.options.keyUse.setDown(false);
             }
             return;
         }

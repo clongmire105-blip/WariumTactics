@@ -75,6 +75,8 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
         if (!CameraViewState.isViewing(sp)) {
             CameraViewState.setViewing(sp, true);
         }
+        CameraViewState.setRestoreOnExit(sp, false);
+        CameraViewState.clearReturn(sp);
 
         // If already viewing a camera/missile, exit first (server-authoritative).
         Entity currentCam = sp.getCamera();
