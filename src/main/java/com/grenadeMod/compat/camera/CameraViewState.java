@@ -1,13 +1,10 @@
 package com.grenadeMod.compat.camera;
 
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Minimal server-authoritative state for "player is currently viewing a camera".
@@ -24,6 +21,12 @@ public final class CameraViewState {
     private static final String TAG_RETURN_YAW = "ReturnYaw";
     private static final String TAG_RETURN_PITCH = "ReturnPitch";
     private static final String TAG_RETURN_DIM = "ReturnDim";
+    private static final String TAG_ACTIVE_CAM_ID = "ActiveCamId";
+
+    // If true, we will teleport the player back to the stored return position on exit.
+    // This MUST be false when the player remains mounted (e.g. on Valkyrien Warium's control seat),
+    // otherwise teleporting will forcibly dismount them.
+    private static final String TAG_RESTORE_ON_EXIT = "RestoreOnExit";
 
     private static CompoundTag root(Player player) {
         CompoundTag p = player.getPersistentData();
@@ -39,6 +42,26 @@ public final class CameraViewState {
         root(player).putBoolean(TAG_VIEWING, viewing);
     }
 
+    public static int getActiveCameraId(Player player) {
+        return root(player).contains(TAG_ACTIVE_CAM_ID) ? root(player).getInt(TAG_ACTIVE_CAM_ID) : -1;
+    }
+
+    public static void setActiveCameraId(Player player, int id) {
+        root(player).putInt(TAG_ACTIVE_CAM_ID, id);
+    }
+
+    public static void clearActiveCameraId(Player player) {
+        root(player).remove(TAG_ACTIVE_CAM_ID);
+    }
+
+    public static boolean shouldRestoreOnExit(Player player) {
+        return root(player).getBoolean(TAG_RESTORE_ON_EXIT);
+    }
+
+    public static void setRestoreOnExit(Player player, boolean restore) {
+        root(player).putBoolean(TAG_RESTORE_ON_EXIT, restore);
+    }
+
     public static void storeReturn(ServerPlayer sp) {
         CompoundTag r = root(sp);
         r.putDouble(TAG_RETURN_X, sp.getX());
@@ -47,6 +70,9 @@ public final class CameraViewState {
         r.putFloat(TAG_RETURN_YAW, sp.getYRot());
         r.putFloat(TAG_RETURN_PITCH, sp.getXRot());
         r.putString(TAG_RETURN_DIM, sp.level().dimension().location().toString());
+
+        // If we store a return position, we intend to restore it on exit.
+        r.putBoolean(TAG_RESTORE_ON_EXIT, true);
     }
 
     /**
@@ -85,5 +111,6 @@ public final class CameraViewState {
         r.remove(TAG_RETURN_YAW);
         r.remove(TAG_RETURN_PITCH);
         r.remove(TAG_RETURN_DIM);
+        r.remove(TAG_RESTORE_ON_EXIT);
     }
 }

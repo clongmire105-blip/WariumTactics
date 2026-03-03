@@ -44,7 +44,8 @@ public class CameraMoveC2SPacket {
 
             var e = sp.level().getEntity(msg.camId);
             if (!(e instanceof CameraEntity cam)) return;
-            if (sp.getCamera() != cam) return;
+            int activeCamId = CameraViewState.getActiveCameraId(sp);
+            if (activeCamId != cam.getId()) return;
 
             // Apply small world-space position delta
             Vec3 delta = new Vec3(msg.dx, msg.dy, msg.dz);

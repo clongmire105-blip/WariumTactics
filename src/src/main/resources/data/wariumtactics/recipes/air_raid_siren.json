@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "A A",
+    "BCB",
+    "ADA"
+  ],
+  "key": {
+    "A": { "item": "crusty_chunks:steel_plating_slab" },
+    "B": { "item": "minecraft:iron_bars" },
+    "C": { "item": "crusty_chunks:giant_coil" },
+    "D": { "item": "minecraft:redstone" }
+  },
+  "result": {
+    "item": "wariumtactics:air_raid_siren",
+    "count": 1
+  }
+}

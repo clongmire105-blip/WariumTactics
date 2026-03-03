@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PTP",
+    "PPP"
+  ],
+  "key": {
+    "P": { "item": "minecraft:paper" },
+    "T": { "item": "minecraft:wheat" }
+  },
+  "result": {
+    "item": "wariumtactics:cigarettes_box8",
+    "count": 1
+  }
+}

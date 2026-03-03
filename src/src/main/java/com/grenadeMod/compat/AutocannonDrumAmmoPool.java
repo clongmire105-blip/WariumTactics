@@ -2,56 +2,94 @@ package com.grenadeMod.compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+
 import net.mcreator.crustychunks.init.CrustyChunksModBlocks;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * Reservoir-fed autocannon drums that never exceed per-cannon feeder capacity.
+ * Reservoir-fed autocannon drums (pipeline / cascading) with hard caps:
  *
- * Key point for VS ships:
- *  - The fire script procedures (AC/LAC/RAC) search for the drum in ALL 6 directions, not just up/down.
- *  - On ships, many builds mount the drum sideways, so we must pick the same adjacent drum Warium picks.
+ * Requirements:
+ *  - The FEEDER drum that Warium reads for firing must never exceed its normal capacity
+ *    (light autocannon: 200, heavy autocannon: 75).
+ *  - Additional drums should "pipeline" ammo toward the feeder: drum3 -> drum2 -> feeder,
+ *    not just teleport ammo directly into the feeder.
+ *  - Must work on Valkyrien Skies ships (logic is pure BlockPos adjacency; the caller must
+ *    pass the correct (x,y,z) for the cannon block, which our mixins already enforce).
  *
- * This class mirrors that adjacency search order (UP, DOWN, SOUTH, NORTH, EAST, WEST),
- * then refills/clamps ONLY that feeder drum by pulling from/pushing to connected drums of the same AmmoType.
- *
- * Designed to be low-lag:
- *  - Server-side only
- *  - Early-exit BFS as soon as the required transfer is satisfied
- *  - Only touches the feeder and the specific donor/receiver drums used
- *  - No block update spam (setChanged() only)
+ * Performance:
+ *  - Only runs when the autocannon fire script runs.
+ *  - BFS is capped (MAX_DRUMS) and early-exits where possible.
+ *  - Only touches block entities that actually participate in a transfer.
  */
 public final class AutocannonDrumAmmoPool {
 
     private static final String TAG_AMMO = "Ammo";
     private static final String TAG_AMMO_TYPE = "AmmoType";
 
+    // Light autocannon / rotary: 200. Heavy autocannon: 75.
+    private static final int CAP_SMALL_AUTOCANNON = 200;
+    private static final int CAP_HEAVY_AUTOCANNON = 75;
+
+    // Safety cap to avoid pathological networks causing lag.
+    private static final int MAX_DRUMS = 64;
+
     private AutocannonDrumAmmoPool() {}
 
-    /** Backwards-compatible entry point (defaults to 200). Prefer refillFeeder(..., cap). */
-    public static void consolidateForCannon(LevelAccessor world, double x, double y, double z) {
-        refillFeeder(world, x, y, z, 200);
-    }
+
+/**
+ * Backwards-compatible entry point for existing mixins.
+ * Uses the provided cap (heavy=75, light/rotary=200).
+ */
+public static void refillFeeder(LevelAccessor world, double x, double y, double z, int cap) {
+    if (world == null || world.isClientSide()) return;
+
+    BlockPos cannonPos = BlockPos.containing(x, y, z);
+
+    BlockPos feederPos = findFeederDrum(world, cannonPos);
+    if (feederPos == null) return;
+
+    BlockEntity feederBe = world.getBlockEntity(feederPos);
+    if (feederBe == null) return;
+
+    String ammoType = feederBe.getPersistentData().getString(TAG_AMMO_TYPE);
+    if (ammoType == null || ammoType.isEmpty()) return;
+
+    pipelineTowardFeeder(world, feederPos, ammoType, cap);
+    clampAndTopOffFeeder(world, feederPos, ammoType, cap);
+}
 
     /**
-     * Keep the feeder drum (the one the fire script reads) within {@code cap}, pulling from connected drums.
-     *
-     * @param cap 200 for LAC/RAC (light/rotary), 75 for AC (heavy)
+     * Called from mixins at the top of Warium fire scripts.
+     * The fire scripts use different cannon blocks; we infer heavy vs light by block id.
      */
-    public static void refillFeeder(LevelAccessor world, double x, double y, double z, int cap) {
+    public static void consolidateForCannon(LevelAccessor world, double x, double y, double z) {
         if (world == null || world.isClientSide()) return;
-        if (cap <= 0) return;
 
         BlockPos cannonPos = BlockPos.containing(x, y, z);
+        BlockState cannonState = world.getBlockState(cannonPos);
 
-        BlockPos feederPos = findFeederDrumLikeWarium(world, cannonPos);
+        // If this isn't actually a cannon block (some scripts may pass barrel/part coords),
+        // just bail. The mixins should target the correct procedure x/y/z already.
+        ResourceLocation cannonId = ForgeRegistries.BLOCKS.getKey(cannonState.getBlock());
+        if (cannonId == null) return;
+
+        // Find the feeder drum using the SAME direction order as Warium (UP, DOWN, SOUTH, NORTH, EAST, WEST).
+        BlockPos feederPos = findFeederDrum(world, cannonPos);
         if (feederPos == null) return;
 
         BlockEntity feederBe = world.getBlockEntity(feederPos);
@@ -60,148 +98,193 @@ public final class AutocannonDrumAmmoPool {
         String ammoType = feederBe.getPersistentData().getString(TAG_AMMO_TYPE);
         if (ammoType == null || ammoType.isEmpty()) return;
 
-        int feederAmmo = (int) Math.floor(feederBe.getPersistentData().getDouble(TAG_AMMO));
+        int cap = capacityForCannon(cannonId);
 
-        // 1) If feeder is over cap, clamp and push extra into reservoir (best effort).
-        if (feederAmmo > cap) {
-            int extra = feederAmmo - cap;
-            feederAmmo = cap;
+        // Pipeline ammo toward feeder: farthest drums push forward into nearer drums (up to their cap),
+        // then feeder pulls from its nearest neighbor(s).
+        pipelineTowardFeeder(world, feederPos, ammoType, cap);
 
-            // try to push extra into the first connected compatible drum we find
-            if (extra > 0) {
-                int moved = pushIntoReservoir(world, feederPos, ammoType, extra);
-                // If we couldn't move it anywhere, it's still clamped (extra effectively discarded).
-                // This is acceptable and prevents broken "overfilled" feeder behavior.
+        // Finally, clamp feeder to cap (in case legacy data overfilled it) and top off if possible.
+        clampAndTopOffFeeder(world, feederPos, ammoType, cap);
+    }
+
+    /** Warium's feeder scan order: UP, DOWN, SOUTH, NORTH, EAST, WEST. */
+    private static final Direction[] WARIUM_FEEDER_DIRS = new Direction[]{
+            Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST
+    };
+
+    private static BlockPos findFeederDrum(LevelAccessor world, BlockPos cannonPos) {
+        for (Direction d : WARIUM_FEEDER_DIRS) {
+            BlockPos np = cannonPos.relative(d);
+            if (world.getBlockState(np).getBlock() == CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) return np;
+        }
+        return null;
+    }
+
+    private static int capacityForCannon(ResourceLocation cannonId) {
+        // Per your requirement:
+        // - crusty_chunks:autocannon (heavy) => 75
+        // - other autocannons (light/rotary) => 200
+        if ("crusty_chunks".equals(cannonId.getNamespace()) && "autocannon".equals(cannonId.getPath())) {
+            return CAP_HEAVY_AUTOCANNON;
+        }
+        return CAP_SMALL_AUTOCANNON;
+    }
+
+    /**
+     * Build a connected component of autocannon drums starting at feeder, compute distances,
+     * then push ammo forward along distance gradient so that drum3 can refill drum2 which refills feeder.
+     */
+    private static void pipelineTowardFeeder(LevelAccessor world, BlockPos feeder, String ammoType, int cap) {
+        // BFS to discover connected drums and distance-to-feeder.
+        Map<BlockPos, Integer> dist = new HashMap<>();
+        ArrayDeque<BlockPos> q = new ArrayDeque<>();
+        dist.put(feeder, 0);
+        q.add(feeder);
+
+        while (!q.isEmpty() && dist.size() < MAX_DRUMS) {
+            BlockPos p = q.removeFirst();
+            int d = dist.get(p);
+
+            for (Direction dir : Direction.values()) {
+                BlockPos np = p.relative(dir);
+                if (dist.containsKey(np)) continue;
+
+                if (world.getBlockState(np).getBlock() != CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) continue;
+
+                BlockEntity be = world.getBlockEntity(np);
+                if (be == null) continue;
+
+                // Allow traversal through empty-type drums so the chain works even if middle drums were empty/uninitialized.
+                String t = be.getPersistentData().getString(TAG_AMMO_TYPE);
+                if (!t.isEmpty() && !ammoType.equals(t)) continue;
+
+                dist.put(np, d + 1);
+                q.addLast(np);
             }
+        }
 
-            feederBe.getPersistentData().putDouble(TAG_AMMO, feederAmmo);
-            feederBe.setChanged();
+        if (dist.size() <= 2) {
+            // Two drums (feeder + one reservoir) doesn't need pipeline; clamp/topoff handles it efficiently.
             return;
         }
 
-        // 2) If feeder is below cap, pull from connected drums.
-        if (feederAmmo < cap) {
-            int need = cap - feederAmmo;
-            int pulled = pullFromReservoir(world, feederPos, ammoType, need);
-            if (pulled > 0) {
-                feederAmmo = Math.min(cap, feederAmmo + pulled);
-                feederBe.getPersistentData().putDouble(TAG_AMMO, feederAmmo);
-                feederBe.setChanged();
+        // Sort drums by distance descending (farthest first), excluding feeder at distance 0.
+        List<BlockPos> nodes = new ArrayList<>(dist.keySet());
+        nodes.sort(Comparator.comparingInt(dist::get).reversed());
+
+        for (BlockPos fromPos : nodes) {
+            int d = dist.get(fromPos);
+            if (d <= 0) continue; // skip feeder
+
+            BlockEntity fromBe = world.getBlockEntity(fromPos);
+            if (fromBe == null) continue;
+
+            String fromType = fromBe.getPersistentData().getString(TAG_AMMO_TYPE);
+            if (!fromType.isEmpty() && !ammoType.equals(fromType)) continue;
+
+            int fromAmmo = (int) Math.floor(fromBe.getPersistentData().getDouble(TAG_AMMO));
+            if (fromAmmo <= 0) continue;
+
+            // Find any neighbor that is one step closer to feeder (distance d-1).
+            BlockPos toPos = null;
+            for (Direction dir : Direction.values()) {
+                BlockPos np = fromPos.relative(dir);
+                Integer nd = dist.get(np);
+                if (nd != null && nd == d - 1) {
+                    toPos = np;
+                    break;
+                }
             }
+            if (toPos == null) continue;
+
+            BlockEntity toBe = world.getBlockEntity(toPos);
+            if (toBe == null) continue;
+
+            String toType = toBe.getPersistentData().getString(TAG_AMMO_TYPE);
+            if (!toType.isEmpty() && !ammoType.equals(toType)) continue;
+
+            int toAmmo = (int) Math.floor(toBe.getPersistentData().getDouble(TAG_AMMO));
+            int space = cap - toAmmo;
+            if (space <= 0) continue;
+
+            int move = Math.min(space, fromAmmo);
+            if (move <= 0) continue;
+
+            // If the recipient drum is "empty type", set it once it receives ammo.
+            if (toType == null || toType.isEmpty()) {
+                toBe.getPersistentData().putString(TAG_AMMO_TYPE, ammoType);
+            }
+
+            fromBe.getPersistentData().putDouble(TAG_AMMO, fromAmmo - move);
+            fromBe.setChanged();
+
+            toBe.getPersistentData().putDouble(TAG_AMMO, toAmmo + move);
+            toBe.setChanged();
         }
     }
 
-    private static int pullFromReservoir(LevelAccessor world, BlockPos feederPos, String ammoType, int need) {
+    /** Ensure feeder is <= cap and refill it from adjacent/connected drums (preferring nearest drums). */
+    private static void clampAndTopOffFeeder(LevelAccessor world, BlockPos feederPos, String ammoType, int cap) {
+        BlockEntity feederBe = world.getBlockEntity(feederPos);
+        if (feederBe == null) return;
+
+        int feederAmmo = (int) Math.floor(feederBe.getPersistentData().getDouble(TAG_AMMO));
+
+        // Clamp excess if any.
+        if (feederAmmo > cap) {
+            feederBe.getPersistentData().putDouble(TAG_AMMO, cap);
+            feederBe.setChanged();
+            feederAmmo = cap;
+        }
+
+        int need = cap - feederAmmo;
+        if (need <= 0) return;
+
+        // Pull from nearest drums only (BFS), early-exit when filled.
         Set<BlockPos> visited = new HashSet<>();
         ArrayDeque<BlockPos> q = new ArrayDeque<>();
-
         visited.add(feederPos);
         q.add(feederPos);
 
-        int pulled = 0;
-
-        while (!q.isEmpty() && need > 0) {
+        while (!q.isEmpty() && need > 0 && visited.size() < MAX_DRUMS) {
             BlockPos p = q.removeFirst();
 
-            for (Direction d : Direction.values()) {
-                BlockPos np = p.relative(d);
+            for (Direction dir : Direction.values()) {
+                BlockPos np = p.relative(dir);
                 if (!visited.add(np)) continue;
 
-                BlockState ns = world.getBlockState(np);
-                if (ns.getBlock() != CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) continue;
+                if (world.getBlockState(np).getBlock() != CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) continue;
+
+                BlockEntity be = world.getBlockEntity(np);
+                if (be == null) continue;
+
+                String t = be.getPersistentData().getString(TAG_AMMO_TYPE);
+                if (!t.isEmpty() && !ammoType.equals(t)) continue;
 
                 q.addLast(np);
 
                 if (np.equals(feederPos)) continue;
 
-                BlockEntity be = world.getBlockEntity(np);
-                if (be == null) continue;
+                int donorAmmo = (int) Math.floor(be.getPersistentData().getDouble(TAG_AMMO));
+                if (donorAmmo <= 0) continue;
 
-                if (!ammoType.equals(be.getPersistentData().getString(TAG_AMMO_TYPE))) continue;
-
-                int have = (int) Math.floor(be.getPersistentData().getDouble(TAG_AMMO));
-                if (have <= 0) continue;
-
-                int take = Math.min(have, need);
+                int take = Math.min(donorAmmo, need);
                 if (take <= 0) continue;
 
-                be.getPersistentData().putDouble(TAG_AMMO, have - take);
+                be.getPersistentData().putDouble(TAG_AMMO, donorAmmo - take);
                 be.setChanged();
 
-                pulled += take;
+                feederAmmo += take;
                 need -= take;
 
                 if (need <= 0) break;
             }
         }
 
-        return pulled;
-    }
-
-    private static int pushIntoReservoir(LevelAccessor world, BlockPos feederPos, String ammoType, int extra) {
-        Set<BlockPos> visited = new HashSet<>();
-        ArrayDeque<BlockPos> q = new ArrayDeque<>();
-
-        visited.add(feederPos);
-        q.add(feederPos);
-
-        int moved = 0;
-
-        while (!q.isEmpty() && extra > 0) {
-            BlockPos p = q.removeFirst();
-
-            for (Direction d : Direction.values()) {
-                BlockPos np = p.relative(d);
-                if (!visited.add(np)) continue;
-
-                BlockState ns = world.getBlockState(np);
-                if (ns.getBlock() != CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) continue;
-
-                q.addLast(np);
-
-                if (np.equals(feederPos)) continue;
-
-                BlockEntity be = world.getBlockEntity(np);
-                if (be == null) continue;
-
-                if (!ammoType.equals(be.getPersistentData().getString(TAG_AMMO_TYPE))) continue;
-
-                int have = (int) Math.floor(be.getPersistentData().getDouble(TAG_AMMO));
-
-                be.getPersistentData().putDouble(TAG_AMMO, have + extra);
-                be.setChanged();
-
-                moved += extra;
-                extra = 0;
-                break;
-            }
+        if (feederAmmo != (int) Math.floor(feederBe.getPersistentData().getDouble(TAG_AMMO))) {
+            feederBe.getPersistentData().putDouble(TAG_AMMO, feederAmmo);
+            feederBe.setChanged();
         }
-
-        return moved;
-    }
-
-    /**
-     * Mirrors the drum-adjacency search order used in Warium fire scripts:
-     * UP, DOWN, SOUTH (+Z), NORTH (-Z), EAST (+X), WEST (-X)
-     *
-     * This is important for VS ships, where the drum is often mounted sideways.
-     */
-    private static BlockPos findFeederDrumLikeWarium(LevelAccessor world, BlockPos cannonPos) {
-        Direction[] order = new Direction[] {
-                Direction.UP,
-                Direction.DOWN,
-                Direction.SOUTH,
-                Direction.NORTH,
-                Direction.EAST,
-                Direction.WEST
-        };
-
-        for (Direction d : order) {
-            BlockPos p = cannonPos.relative(d);
-            if (world.getBlockState(p).getBlock() == CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) {
-                return p;
-            }
-        }
-        return null;
     }
 }

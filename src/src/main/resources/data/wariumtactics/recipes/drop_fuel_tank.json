@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "FFF",
+    "CCC",
+    "FFF"
+  ],
+  "key": {
+    "F": { "item": "crusty_chunks:steelplate" },
+    "C": { "item": "crusty_chunks:fuel_tank_module" }
+  },
+  "result": {
+    "item": "wariumtactics:drop_fuel_tank",
+    "count": 1
+  }
+}
