@@ -139,7 +139,7 @@ cam.applyLook(lockedYaw, lockedPitch);
 cam.setOwner(sp);
         serverLevel.addFreshEntity(cam);
 
-        sp.setCamera(cam);
+        CameraViewState.setActiveCameraId(sp, cam.getId());
         ModNetworking.sendCameraViewTo(sp, cam.getId());
 
         // Hard guarantee: no dismount and no body teleport while entering Remote Sight.

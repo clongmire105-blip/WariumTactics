@@ -21,6 +21,7 @@ public final class CameraViewState {
     private static final String TAG_RETURN_YAW = "ReturnYaw";
     private static final String TAG_RETURN_PITCH = "ReturnPitch";
     private static final String TAG_RETURN_DIM = "ReturnDim";
+    private static final String TAG_ACTIVE_CAM_ID = "ActiveCamId";
 
     // If true, we will teleport the player back to the stored return position on exit.
     // This MUST be false when the player remains mounted (e.g. on Valkyrien Warium's control seat),
@@ -39,6 +40,18 @@ public final class CameraViewState {
 
     public static void setViewing(Player player, boolean viewing) {
         root(player).putBoolean(TAG_VIEWING, viewing);
+    }
+
+    public static int getActiveCameraId(Player player) {
+        return root(player).contains(TAG_ACTIVE_CAM_ID) ? root(player).getInt(TAG_ACTIVE_CAM_ID) : -1;
+    }
+
+    public static void setActiveCameraId(Player player, int id) {
+        root(player).putInt(TAG_ACTIVE_CAM_ID, id);
+    }
+
+    public static void clearActiveCameraId(Player player) {
+        root(player).remove(TAG_ACTIVE_CAM_ID);
     }
 
     public static boolean shouldRestoreOnExit(Player player) {

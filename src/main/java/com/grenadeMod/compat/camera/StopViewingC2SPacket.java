@@ -3,6 +3,7 @@ package com.grenadeMod.compat.camera;
 import com.grenadeMod.compat.ModNetworking;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -18,22 +19,21 @@ public class StopViewingC2SPacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
 
-            // Remote Sight must never dismount the player or teleport them.
-            // Exiting view only resets the POV back to the player.
-
-            if (sp.getCamera() instanceof CameraEntity cam) {
-                sp.setCamera(sp);
-                ModNetworking.sendCameraViewTo(sp, sp.getId());
-                // Clean up the spawned camera entity if you want:
-                cam.discard();
-
-                CameraViewState.setViewing(sp, false);
-                CameraViewState.setRestoreOnExit(sp, false);
-                CameraViewState.clearReturn(sp);
-                return;
+            int activeCamId = CameraViewState.getActiveCameraId(sp);
+            if (activeCamId != -1) {
+                Entity e = sp.serverLevel().getEntity(activeCamId);
+                if (e instanceof CameraEntity cam) {
+                    cam.discard();
+                }
             }
 
+            // Always reset only the POV target on the client; do not dismount/teleport the player.
+            ModNetworking.sendCameraViewTo(sp, sp.getId());
 
+            CameraViewState.setViewing(sp, false);
+            CameraViewState.setRestoreOnExit(sp, false);
+            CameraViewState.clearReturn(sp);
+            CameraViewState.clearActiveCameraId(sp);
         });
         ctx.get().setPacketHandled(true);
     }
