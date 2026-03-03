@@ -71,10 +71,18 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
         if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
 
+        // Preserve the player's exact mount context so activating Remote Sight never ejects them.
+        Entity originalVehicle = sp.getVehicle();
+        Vec3 originalPos = sp.position();
+        float originalYaw = sp.getYRot();
+        float originalPitch = sp.getXRot();
+
         // Mark viewing state (server-authoritative). We do *not* teleport/dismount the player.
         if (!CameraViewState.isViewing(sp)) {
             CameraViewState.setViewing(sp, true);
         }
+        CameraViewState.setRestoreOnExit(sp, false);
+        CameraViewState.clearReturn(sp);
 
         // If already viewing a camera/missile, exit first (server-authoritative).
         Entity currentCam = sp.getCamera();
@@ -133,6 +141,15 @@ cam.setOwner(sp);
 
         sp.setCamera(cam);
         ModNetworking.sendCameraViewTo(sp, cam.getId());
+
+        // Hard guarantee: no dismount and no body teleport while entering Remote Sight.
+        if (originalVehicle != null && sp.getVehicle() != originalVehicle) {
+            sp.startRiding(originalVehicle, true);
+        }
+        if (sp.distanceToSqr(originalPos.x, originalPos.y, originalPos.z) > 1.0e-6) {
+            sp.teleportTo(serverLevel, originalPos.x, originalPos.y, originalPos.z, originalYaw, originalPitch);
+            sp.setDeltaMovement(0, 0, 0);
+        }
 
         return InteractionResult.SUCCESS;
     }
