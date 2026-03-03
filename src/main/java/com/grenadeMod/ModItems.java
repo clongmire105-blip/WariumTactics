@@ -102,6 +102,12 @@ public class ModItems {
             Ks23AnimatedItem::new
     );
 
+    // Camera system: control keycard (links to RS Camera block)
+    public static final RegistryObject<Item> CAMERA_CONTROL_CARD = ITEMS.register(
+            "camera_control_card",
+            () -> new com.grenadeMod.compat.rscamera.CameraControlCardItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+    );
+
     public static void register(IEventBus modEventBus) {
         ITEMS.register(modEventBus);
     }

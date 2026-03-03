@@ -30,10 +30,6 @@
   "item.wariumtactics.igla": " AA \"Short-Stop\" Launcher",
   "key.wariumtactics.reload": "Reload Launcher",
   "key.categories.wariumtactics": "Warium Tactics",
-  "block.wariumtactics.camera": "CCTV Camera",
-  "item.wariumtactics.camera": "CCTV Camera",
-  "block.wariumtactics.remote_sight_camera": "Remote Sight Camera",
-  "item.wariumtactics.remote_sight_camera": "Remote Sight Camera",
   "item.wariumtactics.tv_missile_controller": "TV Missile Controller",
   "block.wariumtactics.drop_fuel_tank": "Drop Fuel Tank",
   "item.wariumtactics.drop_fuel_tank": "Drop Fuel Tank",
@@ -42,5 +38,9 @@
   "item.wariumtactics.four_gauge_empty": "4-Gauge Empty Shell",
   "item.wariumtactics.four_gauge_flechette": "4-Gauge Flechette",
   "item.wariumtactics.four_gauge_zvezda": "4-Gauge Zvezda",
-  "item.wariumtactics.four_gauge_slug": "4-Gauge Barracuda"
+  "item.wariumtactics.four_gauge_slug": "4-Gauge Barracuda",
+  "block.wariumtactics.rs_camera": "RS Camera",
+  "item.wariumtactics.rs_camera": "RS Camera",
+  "item.wariumtactics.camera_control_card": "Camera Control Card",
+  "key.wariumtactics.rs_camera_zoom": "RS Camera Zoom"
 }

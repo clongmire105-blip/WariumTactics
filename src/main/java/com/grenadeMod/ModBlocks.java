@@ -44,33 +44,17 @@ public class ModBlocks {
 
     public static final RegistryObject<BlockEntityType<SirenBlockEntity>> SIREN_BLOCK_ENTITY = BLOCK_ENTITIES.register("air_raid_siren",
             () -> BlockEntityType.Builder.of(SirenBlockEntity::new, AIR_RAID_SIREN.get()).build(null));
-
-    // CCTV camera block
-    public static final RegistryObject<Block> CAMERA = BLOCKS.register("camera",
-            () -> new com.grenadeMod.compat.camera.CameraBlock(BlockBehaviour.Properties.of()
+    // RS Camera block (new system)
+    public static final RegistryObject<Block> RS_CAMERA = BLOCKS.register("rs_camera",
+            () -> new com.grenadeMod.compat.rscamera.RsCameraBlock(BlockBehaviour.Properties.of()
                     .strength(2.0F, 6.0F)
                     .sound(SoundType.METAL)
                     .noOcclusion()
             ));
 
-    public static final RegistryObject<Item> CAMERA_ITEM = ITEMS.register("camera",
-            () -> new BlockItem(CAMERA.get(), new Item.Properties()));
+    public static final RegistryObject<Item> RS_CAMERA_ITEM = ITEMS.register("rs_camera",
+            () -> new BlockItem(RS_CAMERA.get(), new Item.Properties()));
 
-    // Remote-sight camera block (locked view; later used for remote weapon aiming)
-    public static final RegistryObject<Block> REMOTE_SIGHT_CAMERA = BLOCKS.register("remote_sight_camera",
-            () -> new com.grenadeMod.compat.camera.RemoteSightCameraBlock(BlockBehaviour.Properties.of()
-                    .strength(2.0F, 6.0F)
-                    .sound(SoundType.METAL)
-                    .noOcclusion()
-            ));
-
-    public static final RegistryObject<Item> REMOTE_SIGHT_CAMERA_ITEM = ITEMS.register("remote_sight_camera",
-            () -> new BlockItem(REMOTE_SIGHT_CAMERA.get(), new Item.Properties()));
-
-    public static final RegistryObject<BlockEntityType<com.grenadeMod.compat.camera.RemoteSightCameraBlockEntity>> REMOTE_SIGHT_CAMERA_BE = BLOCK_ENTITIES.register(
-            "remote_sight_camera",
-            () -> BlockEntityType.Builder.of(com.grenadeMod.compat.camera.RemoteSightCameraBlockEntity::new, REMOTE_SIGHT_CAMERA.get()).build(null)
-    );
 
     // Drop Fuel Tank (external drop tank)
     public static final RegistryObject<Block> DROP_FUEL_TANK = BLOCKS.register("drop_fuel_tank",

@@ -38,7 +38,9 @@ public class ModCreativeModeTabs {
                         // KS-23
                         output.accept(ModItems.KS23.get());
 
-                        output.accept(ModBlocks.CAMERA_ITEM.get());
+                        output.accept(ModItems.CAMERA_CONTROL_CARD.get());
+
+                        output.accept(ModBlocks.RS_CAMERA_ITEM.get());
                         output.accept(ModBlocks.AIR_RAID_SIREN_ITEM.get());
                         output.accept(ModBlocks.DROP_FUEL_TANK_ITEM.get());
                         output.accept(com.grenadeMod.compat.StrikeWarheadContent.ORDINANCE_HEAVY_STRIKE_WARHEAD_ITEM.get());

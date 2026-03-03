@@ -29,11 +29,6 @@ public class ModNetworking {
             PROTOCOL_VERSION::equals
     );
 
-    public static void sendCameraViewTo(ServerPlayer player, int entityId) {
-        INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
-                new com.grenadeMod.compat.camera.SetCameraViewS2CPacket(entityId));
-    }
-
     public static void sendToPlayer(ServerPlayer player, Object msg) {
         INSTANCE.send(PacketDistributor.PLAYER.with(() -> player), msg);
     }
@@ -130,31 +125,17 @@ public class ModNetworking {
                 com.grenadeMod.compat.hud.SetHudColorC2SPacket::decode,
                 com.grenadeMod.compat.hud.SetHudColorC2SPacket::handle);
 
-        // Camera packets
-        INSTANCE.registerMessage(id++, com.grenadeMod.compat.camera.SetCameraViewS2CPacket.class,
-                com.grenadeMod.compat.camera.SetCameraViewS2CPacket::encode,
-                com.grenadeMod.compat.camera.SetCameraViewS2CPacket::decode,
-                com.grenadeMod.compat.camera.SetCameraViewS2CPacket::handle);
 
-        INSTANCE.registerMessage(id++, com.grenadeMod.compat.camera.StopViewingC2SPacket.class,
-                com.grenadeMod.compat.camera.StopViewingC2SPacket::encode,
-                com.grenadeMod.compat.camera.StopViewingC2SPacket::decode,
-                com.grenadeMod.compat.camera.StopViewingC2SPacket::handle);
+        // New RS camera (keycard + anchor block) packets
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraStartS2CPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraStartS2CPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraStartS2CPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraStartS2CPacket::handle);
 
-        INSTANCE.registerMessage(id++, com.grenadeMod.compat.camera.CameraLookC2SPacket.class,
-                com.grenadeMod.compat.camera.CameraLookC2SPacket::encode,
-                com.grenadeMod.compat.camera.CameraLookC2SPacket::decode,
-                com.grenadeMod.compat.camera.CameraLookC2SPacket::handle);
-
-        INSTANCE.registerMessage(id++, com.grenadeMod.compat.camera.CameraFovC2SPacket.class,
-                com.grenadeMod.compat.camera.CameraFovC2SPacket::encode,
-                com.grenadeMod.compat.camera.CameraFovC2SPacket::decode,
-                com.grenadeMod.compat.camera.CameraFovC2SPacket::handle);
-
-        INSTANCE.registerMessage(id++, com.grenadeMod.compat.camera.CameraMoveC2SPacket.class,
-                com.grenadeMod.compat.camera.CameraMoveC2SPacket::encode,
-                com.grenadeMod.compat.camera.CameraMoveC2SPacket::decode,
-                com.grenadeMod.compat.camera.CameraMoveC2SPacket::handle);
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket::handle);
 
         RadarSlugFilterFeature.registerPacketsOnce();
         RadarTransponderFeature.registerPacketsOnce();

@@ -38,6 +38,13 @@ license="${mod_license}"
     ordering="NONE"
     side="BOTH"
 
+[[dependencies.wariumtactics]]
+    modId="freecameraapi"
+    mandatory=true
+    versionRange="[2.1.1,)"
+    ordering="NONE"
+    side="CLIENT"
+
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"

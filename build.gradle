@@ -2,6 +2,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
 }
 
 version = mod_version
@@ -120,6 +121,8 @@ repositories {
 
 
 dependencies {
+    // Required for RS Camera system (compile-time dependency)
+    implementation fg.deobf(files("libs/freecameraapi-forge-1.20.1-2.1.1.jar"))
     // Core Forge/Minecraft userdev
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
@@ -226,4 +229,9 @@ tasks.named('jar', Jar).configure {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+mixin {
+    add sourceSets.main, "mixins.wariumtactics.refmap.json"
+    config "mixins.wariumtactics.json"
 }

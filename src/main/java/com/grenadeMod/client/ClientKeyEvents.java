@@ -1,6 +1,7 @@
 package com.grenadeMod.client;
 
 import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.compat.rscamera.RsCameraClientState;
 import com.grenadeMod.compat.ks23.Ks23AnimatedItem;
 import com.grenadeMod.grenadeMod;
 import net.minecraft.client.KeyMapping;
@@ -8,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
@@ -21,18 +23,42 @@ public class ClientKeyEvents {
             "key.categories.wariumtactics"
     );
 
+    public static final KeyMapping RS_CAMERA_ZOOM_KEY = new KeyMapping(
+            "key.wariumtactics.rs_camera_zoom",
+            GLFW.GLFW_KEY_X,
+            "key.categories.wariumtactics"
+    );
+
     public static final KeyMapping AIM_TOGGLE_KEY = new KeyMapping(
             "key.wariumtactics.ks23_aim_toggle",
             GLFW.GLFW_KEY_NUM_LOCK,
             "key.categories.wariumtactics"
     );
 
-    @SubscribeEvent
+    
+
+@SubscribeEvent
+public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+    event.register(RELOAD_KEY);
+    event.register(AIM_TOGGLE_KEY);
+    event.register(RS_CAMERA_ZOOM_KEY);
+}
+
+@SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+
+
+
+// RS Camera zoom toggle (X) - only while viewing
+while (RS_CAMERA_ZOOM_KEY.consumeClick()) {
+    if (RsCameraClientState.isViewing()) {
+        RsCameraClientState.toggleZoom();
+    }
+}
 
         // KS-23 Aim toggle (NumLock)
         while (AIM_TOGGLE_KEY.consumeClick()) {

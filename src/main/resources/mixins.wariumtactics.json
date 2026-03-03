@@ -15,8 +15,11 @@
     "StrikeSpearHeavyImpactMixin",
     "SolarGeneratorTickProcedureMixin"
   ],
-  "client": [],
+  "client": [
+    "client.RsCameraMouseHandlerMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "refmap": "mixins.wariumtactics.refmap.json"
 }

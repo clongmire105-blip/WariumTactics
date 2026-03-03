@@ -45,25 +45,6 @@ public class ModEntities {
                     .updateInterval(10)
                     .build("gas_grenade_shell"));
 
-    // CCTV camera entity (possessed POV)
-    public static final RegistryObject<EntityType<com.grenadeMod.compat.camera.CameraEntity>> CAMERA_ENTITY = ENTITIES.register("camera",
-            () -> EntityType.Builder.<com.grenadeMod.compat.camera.CameraEntity>of(com.grenadeMod.compat.camera.CameraEntity::new, MobCategory.MISC)
-                    .sized(0.1F, 0.1F)
-                    .clientTrackingRange(96)
-                    .updateInterval(1)
-                    .build("camera"));
-
-    // Invisible seat used to keep the player physically locked in place while viewing a remote POV.
-    public static final RegistryObject<EntityType<com.grenadeMod.compat.camera.CameraSeatEntity>> CAMERA_SEAT_ENTITY = ENTITIES.register("camera_seat",
-            () -> EntityType.Builder.<com.grenadeMod.compat.camera.CameraSeatEntity>of(com.grenadeMod.compat.camera.CameraSeatEntity::new, MobCategory.MISC)
-                    .sized(0.1F, 0.1F)
-                    .clientTrackingRange(16)
-                    .updateInterval(1)
-                    .build("camera_seat"));
-
-
-
-
     public static void register(IEventBus eventBus) {
         ENTITIES.register(eventBus);
     }

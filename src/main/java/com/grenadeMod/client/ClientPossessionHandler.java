@@ -5,7 +5,6 @@ import com.grenadeMod.compat.ModNetworking;
 import com.grenadeMod.compat.camera.CameraEntity;
 import com.grenadeMod.compat.camera.RemoteSightClientState;
 import com.grenadeMod.compat.camera.CameraLookC2SPacket;
-import com.grenadeMod.compat.camera.StopViewingC2SPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
@@ -152,7 +151,6 @@ public class ClientPossessionHandler {
             if (mc.options.keyShift.isDown()) {
                 // Prevent vanilla dismount semantics from firing locally; we exit via our own packet.
                 mc.player.input.shiftKeyDown = false;
-                ModNetworking.INSTANCE.sendToServer(new StopViewingC2SPacket());
                 resetCameraSmoothing();
                 return;
             }
