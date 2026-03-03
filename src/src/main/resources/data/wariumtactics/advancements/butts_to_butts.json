@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "item": "wariumtactics:lighter"
+    },
+    "title": {
+      "translate": "advancements.wariumtactics.butts_to_butts.title"
+    },
+    "description": {
+      "translate": "advancements.wariumtactics.butts_to_butts.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "parent": "wariumtactics:chainsmoker",
+  "criteria": {
+    "impossible": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "impossible"
+    ]
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "ab ",
+    "adc",
+    " ce"
+  ],
+  "key": {
+    "a": {
+      "item": "crusty_chunks:autocannon_barrel"
+    },
+    "b": {
+      "item": "crusty_chunks:wood_component"
+    },
+    "c": {
+      "item": "crusty_chunks:steelplate"
+    },
+    "d": {
+      "item": "crusty_chunks:bolt_action_receiver"
+    },
+    "e": {
+      "item": "crusty_chunks:wood_component"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:ks23",
+    "count": 1
+  }
+}

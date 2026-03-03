@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "A  ",
+    "BC ",
+    "DE "
+  ],
+  "key": {
+    "A": {
+      "item": "crusty_chunks:bored_component"
+    },
+    "B": {
+      "item": "crusty_chunks:volatile_dust"
+    },
+    "C": {
+      "item": "crusty_chunks:toxic_agent"
+    },
+    "D": {
+      "item": "crusty_chunks:brass_plate"
+    },
+    "E": {
+      "item": "crusty_chunks:propellent"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:gas_grenade_shell",
+    "count": 1
+  }
+}
