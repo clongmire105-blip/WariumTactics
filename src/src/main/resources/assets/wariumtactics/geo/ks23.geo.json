@@ -1,0 +1,119 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 64,
+				"texture_height": 64,
+				"visible_bounds_width": 3,
+				"visible_bounds_height": 1.5,
+				"visible_bounds_offset": [0, 0.25, 0]
+			},
+			"bones": [
+				{
+					"name": "Rifle2",
+					"pivot": [-6, -3, -12]
+				},
+				{
+					"name": "Shotgun",
+					"parent": "Rifle2",
+					"pivot": [-15, -3, -12]
+				},
+				{
+					"name": "Magazine",
+					"parent": "Shotgun",
+					"pivot": [-15, 4, -15]
+				},
+				{
+					"name": "Barrel",
+					"parent": "Shotgun",
+					"pivot": [-15, 3, -4],
+					"cubes": [
+						{"origin": [-7, 1.25, -14.75], "size": [2, 3, 4], "inflate": -0.75, "uv": [28, 8]},
+						{"origin": [-12, 1.75, -28.75], "size": [1.25, 1.25, 12.75], "inflate": -0.15, "pivot": [-6, -3, -12], "rotation": [0, 0, 45], "uv": [0, 15]},
+						{"origin": [-6, 3.5, -27.5], "size": [1.25, 1.25, 11.5], "inflate": -0.15, "pivot": [-6, 4.75, -26], "rotation": [0, 0, 45], "uv": [26, 15]},
+						{"origin": [-8.25, 1.5, -20], "size": [4.5, 5.5, 10], "inflate": -1.5, "uv": [0, 0]}
+					]
+				},
+				{
+					"name": "Bolt",
+					"parent": "Shotgun",
+					"pivot": [-15, 3, -6],
+					"cubes": [
+						{"origin": [-7.25, 2.5, -27], "size": [2.5, 2.25, 4], "inflate": -0.4, "uv": [40, 8]},
+						{"origin": [-7.5, 2.25, -24], "size": [3, 2.5, 6], "inflate": -0.3, "uv": [28, 0]}
+					]
+				},
+				{
+					"name": "Stock",
+					"parent": "Shotgun",
+					"pivot": [-15, 3, -6],
+					"cubes": [
+						{
+							"origin": [-7.25, 2.75, -12.5],
+							"size": [2.5, 3.25, 2.25],
+							"inflate": -0.45,
+							"pivot": [-6, 3.625, -11.75],
+							"rotation": [-12.5, 0, 0],
+							"uv": {
+								"north": {"uv": [16, 28], "uv_size": [3, 3]},
+								"east": {"uv": [18, 35], "uv_size": [2, 3]},
+								"south": {"uv": [19, 28], "uv_size": [3, 3]},
+								"west": {"uv": [20, 35], "uv_size": [2, 3]},
+								"up": {"uv": [22, 35], "uv_size": [3, 2]},
+								"down": {"uv": [22, 39], "uv_size": [3, -2]}
+							}
+						},
+						{
+							"origin": [-7.25, 2.68108, -11.62065],
+							"size": [2.5, 3, 2.25],
+							"inflate": -0.5,
+							"pivot": [-6, 4.18108, -10.62065],
+							"rotation": [-42.5, 0, 0],
+							"uv": {
+								"north": {"uv": [22, 28], "uv_size": [3, 3]},
+								"east": {"uv": [16, 38], "uv_size": [2, 3]},
+								"south": {"uv": [16, 31], "uv_size": [3, 3]},
+								"west": {"uv": [18, 38], "uv_size": [2, 3]},
+								"up": {"uv": [20, 39], "uv_size": [3, 2]},
+								"down": {"uv": [23, 41], "uv_size": [3, -2]}
+							}
+						},
+						{
+							"origin": [-7, 1.4792, -10.85666],
+							"size": [2, 3.5, 2.25],
+							"inflate": -0.45,
+							"pivot": [-6, 3.6042, -9.10666],
+							"rotation": [32.5, 0, 0],
+							"uv": {
+								"north": {"uv": [19, 31], "uv_size": [2, 4]},
+								"east": {"uv": [21, 31], "uv_size": [2, 4]},
+								"south": {"uv": [23, 31], "uv_size": [2, 4]},
+								"west": {"uv": [16, 34], "uv_size": [2, 4]},
+								"up": {"uv": [16, 41], "uv_size": [2, 2]},
+								"down": {"uv": [18, 43], "uv_size": [2, -2]}
+							}
+						}
+					]
+				},
+				{
+					"name": "Right",
+					"pivot": [-6, 0, 0],
+					"rotation": [90, 0, 0],
+					"cubes": [
+						{"origin": [-8, 0, -1], "size": [4, 12, 4], "uv": [26, 27]}
+					]
+				},
+				{
+					"name": "Left",
+					"pivot": [5, 0, 0],
+					"rotation": [90, 0, 0],
+					"cubes": [
+						{"origin": [4, 0, -1], "size": [4, 12, 4], "uv": [0, 28]}
+					]
+				}
+			]
+		}
+	]
+}

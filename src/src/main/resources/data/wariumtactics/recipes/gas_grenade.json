@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    " B ",
+    " C "
+  ],
+  "key": {
+    "A": {
+      "item": "crusty_chunks:steel_component"
+    },
+    "B": {
+      "item": "crusty_chunks:toxic_agent"
+    },
+    "C": {
+      "item": "crusty_chunks:bored_component"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:gas_grenade",
+    "count": 1
+  }
+}

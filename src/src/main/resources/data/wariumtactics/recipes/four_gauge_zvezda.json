@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "wariumtactics:four_gauge_empty" },
+    { "item": "wariumtactics:four_gauge_empty" },
+    { "item": "crusty_chunks:propellent" },
+    { "item": "crusty_chunks:phosphorus_dust" },
+    { "item": "crusty_chunks:phosphorus_dust" },
+    { "item": "crusty_chunks:aluminum_dust" },
+    { "item": "crusty_chunks:aluminum_dust" }
+  ],
+  "result": {
+    "item": "wariumtactics:four_gauge_zvezda",
+    "count": 2
+  }
+}

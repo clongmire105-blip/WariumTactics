@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "PEP",
+    " G "
+  ],
+  "key": {
+    "P": { "item": "crusty_chunks:advanced_alloy_component" },
+    "E": { "item": "minecraft:leather_helmet" },
+    "G": { "item": "minecraft:glass_pane" }
+  },
+  "result": {
+    "item": "wariumtactics:heavy_combat_helmet",
+    "count": 1
+  }
+}
