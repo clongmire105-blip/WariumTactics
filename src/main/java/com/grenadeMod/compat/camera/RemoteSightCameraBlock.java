@@ -75,6 +75,15 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
         if (!CameraViewState.isViewing(sp)) {
             CameraViewState.setViewing(sp, true);
         }
+        CameraViewState.setRestoreOnExit(sp, false);
+        CameraViewState.clearReturn(sp);
+
+        int activeCamId = CameraViewState.getActiveCameraId(sp);
+        if (activeCamId != -1) {
+            Entity old = serverLevel.getEntity(activeCamId);
+            if (old instanceof CameraEntity oldCam) oldCam.discard();
+            CameraViewState.clearActiveCameraId(sp);
+        }
 
         // If already viewing a camera/missile, exit first (server-authoritative).
         Entity currentCam = sp.getCamera();
@@ -131,7 +140,7 @@ cam.applyLook(lockedYaw, lockedPitch);
 cam.setOwner(sp);
         serverLevel.addFreshEntity(cam);
 
-        sp.setCamera(cam);
+        CameraViewState.setActiveCameraId(sp, cam.getId());
         ModNetworking.sendCameraViewTo(sp, cam.getId());
 
         return InteractionResult.SUCCESS;

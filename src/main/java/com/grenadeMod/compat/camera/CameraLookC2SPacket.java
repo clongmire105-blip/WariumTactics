@@ -32,7 +32,8 @@ public class CameraLookC2SPacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
             var e = sp.level().getEntity(msg.camId);
-            if (e instanceof CameraEntity cam && sp.getCamera() == cam) {
+            int activeCamId = CameraViewState.getActiveCameraId(sp);
+            if (e instanceof CameraEntity cam && activeCamId == cam.getId()) {
                 cam.applyLook(msg.yaw, msg.pitch);
             }
         });
