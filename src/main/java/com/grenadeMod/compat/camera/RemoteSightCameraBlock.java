@@ -71,9 +71,8 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
         if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
 
-        // Record where the player was when they entered view so we can restore on exit.
+        // Mark viewing state (server-authoritative). We do *not* teleport/dismount the player.
         if (!CameraViewState.isViewing(sp)) {
-            CameraViewState.storeReturn(sp);
             CameraViewState.setViewing(sp, true);
         }
 
@@ -90,20 +89,10 @@ public class RemoteSightCameraBlock extends BaseEntityBlock {
             }
         }
 
-        // If the player is already sitting on a seat from a prior session, clean it up.
-        if (sp.getVehicle() instanceof CameraSeatEntity seat) {
-            sp.stopRiding();
-            seat.discard();
-        }
-
-        // Seat the player on an invisible seat entity to keep their physical position fixed.
-        CameraSeatEntity seat = new CameraSeatEntity(ModEntities.CAMERA_SEAT_ENTITY.get(), serverLevel);
-        seat.setPos(sp.getX(), sp.getY(), sp.getZ());
-        seat.setYRot(sp.getYRot());
-        seat.setXRot(sp.getXRot());
-        seat.setOwner(sp);
-        serverLevel.addFreshEntity(seat);
-        sp.startRiding(seat, true);
+        // IMPORTANT:
+        // Do NOT dismount the player or mount them to a dummy seat.
+        // Players must remain seated in their existing vehicle (control seat, boat, minecart, etc.)
+        // while their POV is switched to the remote camera.
 
         Direction facing = state.getValue(FACING);
 
@@ -114,7 +103,7 @@ if (ModList.get().isLoaded("valkyrienskies")) {
     worldCenter = ValkyrienSkiesHelper.toWorldCoordinates(level, shipyardCenter);
 }
 
-CameraEntity cam = new CameraEntity(ModEntities.CAMERA_ENTITY.get(), serverLevel);
+        CameraEntity cam = new CameraEntity(ModEntities.CAMERA_ENTITY.get(), serverLevel);
 cam.setAnchorPos(pos); // follow this block forever (including on ships)
 cam.setPos(worldCenter.x, worldCenter.y, worldCenter.z);
 

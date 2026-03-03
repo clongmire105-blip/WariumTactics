@@ -1,10 +1,14 @@
 package com.grenadeMod.compat.camera;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.compat.camera.StopViewingC2SPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+
+import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 
@@ -109,12 +113,13 @@ public class RemoteSightScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // Let ESC fall through to close; shift exit is handled by ClientPossessionHandler.
-        if (keyCode == 256) {
+        // ESC or BACKSPACE should fully exit remote-sight (return to player POV).
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+            ModNetworking.INSTANCE.sendToServer(new StopViewingC2SPacket());
             this.onClose();
             return true;
         }
-        return true;
+        return true; // consume all keys so the world doesn't receive them
     }
 
     @Override

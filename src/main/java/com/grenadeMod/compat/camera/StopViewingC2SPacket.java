@@ -18,14 +18,8 @@ public class StopViewingC2SPacket {
             ServerPlayer sp = ctx.get().getSender();
             if (sp == null) return;
 
-            // Only restore if we are (or were) in camera viewing mode.
-            boolean restorePosOnExit = CameraViewState.isViewing(sp);
-
-            // If the player is sitting on our invisible seat, dismount and remove it.
-            if (sp.getVehicle() instanceof CameraSeatEntity seat) {
-                sp.stopRiding();
-                seat.discard();
-            }
+            // Remote Sight must never dismount the player or teleport them.
+            // Exiting view only resets the POV back to the player.
 
             if (sp.getCamera() instanceof CameraEntity cam) {
                 sp.setCamera(sp);
@@ -33,12 +27,9 @@ public class StopViewingC2SPacket {
                 // Clean up the spawned camera entity if you want:
                 cam.discard();
 
-                // Restore original entry position and clear viewing state.
-                if (restorePosOnExit) {
-                    CameraViewState.restoreReturn(sp);
-                    CameraViewState.clearReturn(sp);
-                    CameraViewState.setViewing(sp, false);
-                }
+                CameraViewState.setViewing(sp, false);
+                CameraViewState.setRestoreOnExit(sp, false);
+                CameraViewState.clearReturn(sp);
                 return;
             }
 

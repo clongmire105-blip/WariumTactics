@@ -4,6 +4,7 @@ import com.grenadeMod.grenadeMod;
 import com.grenadeMod.compat.ModNetworking;
 import com.grenadeMod.compat.camera.CameraEntity;
 import com.grenadeMod.compat.camera.RemoteSightClientState;
+import com.grenadeMod.compat.camera.RemoteSightSeatUtil;
 import com.grenadeMod.compat.camera.CameraLookC2SPacket;
 import com.grenadeMod.compat.camera.StopViewingC2SPacket;
 import net.minecraft.client.Minecraft;
@@ -13,6 +14,7 @@ import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Client-side possession/camera controls.
@@ -38,6 +40,9 @@ public class ClientPossessionHandler {
 
     // A/D adds an extra yaw offset for CCTV pan.
     private static float keyYawOffset;
+
+    // Backspace edge-detect so we don't spam exit packets.
+    private static boolean backspaceWasDown;
 
     // Timekeeping for dt-aware smoothing.
     private static long lastNanoTime;
@@ -73,6 +78,7 @@ public class ClientPossessionHandler {
         smoothInit = false;
         keyYawOffset = 0.0f;
         lastNanoTime = 0L;
+        backspaceWasDown = false;
     }
 
     @SubscribeEvent
@@ -148,6 +154,17 @@ public class ClientPossessionHandler {
         var camEnt = mc.getCameraEntity();
 
         if (camEnt instanceof CameraEntity cam) {
+            // Exit with BACKSPACE (always), without needing to close the overlay first.
+            long window = mc.getWindow().getWindow();
+            boolean backspaceDown = window != 0L && GLFW.glfwGetKey(window, GLFW.GLFW_KEY_BACKSPACE) == GLFW.GLFW_PRESS;
+            if (backspaceDown && !backspaceWasDown) {
+                ModNetworking.INSTANCE.sendToServer(new StopViewingC2SPacket());
+                resetCameraSmoothing();
+                backspaceWasDown = true;
+                return;
+            }
+            backspaceWasDown = backspaceDown;
+
             // exit with sneak
             if (mc.options.keyShift.isDown()) {
                 // Prevent vanilla dismount semantics from firing locally; we exit via our own packet.
@@ -199,23 +216,28 @@ public class ClientPossessionHandler {
                 }
             }
 
-            // Prevent the player body from walking around while using the camera.
-            mc.player.input.leftImpulse = 0;
-            mc.player.input.forwardImpulse = 0;
-            mc.player.input.jumping = false;
-            mc.player.input.shiftKeyDown = false;
+            // If the player is NOT mounted on Valkyrien Warium's control seat, block movement inputs
+            // so they don't walk around while using the camera.
+            //
+            // If they ARE in the control seat, we must NOT kill inputs: that would break ship/weapon controls.
+            boolean inControlSeat = RemoteSightSeatUtil.isControlSeat(mc.player.getVehicle());
+            if (!inControlSeat) {
+                mc.player.input.leftImpulse = 0;
+                mc.player.input.forwardImpulse = 0;
+                mc.player.input.jumping = false;
+                mc.player.input.shiftKeyDown = false;
 
-            // Also forcibly un-press the vanilla movement keys while possessed (prevents any client-side oddities).
-            mc.options.keyUp.setDown(false);
-            mc.options.keyDown.setDown(false);
-            mc.options.keyLeft.setDown(false);
-            mc.options.keyRight.setDown(false);
-            mc.options.keyJump.setDown(false);
-            mc.options.keySprint.setDown(false);
+                mc.options.keyUp.setDown(false);
+                mc.options.keyDown.setDown(false);
+                mc.options.keyLeft.setDown(false);
+                mc.options.keyRight.setDown(false);
+                mc.options.keyJump.setDown(false);
+                mc.options.keySprint.setDown(false);
 
-            // Optional: block mouse buttons client-side too (server already cancels interaction).
-            mc.options.keyAttack.setDown(false);
-            mc.options.keyUse.setDown(false);
+                // Optional: block mouse buttons client-side too (server already cancels interaction).
+                mc.options.keyAttack.setDown(false);
+                mc.options.keyUse.setDown(false);
+            }
             return;
         }
 
