@@ -161,6 +161,13 @@ public class RsCameraWeaponAimBridge {
         }
     }
 
+    public static Vec3 computeLookWorldFromCamera(ServerLevel level, BlockPos cameraPos, float yawOffsetDeg, float pitchOffsetDeg) {
+        if (level == null || cameraPos == null) return new Vec3(0.0, 0.0, 1.0);
+        Direction cameraFacing = extractCameraFacing(level.getBlockState(cameraPos));
+        Basis cameraBasis = makeBasis(level, cameraPos, cameraFacing);
+        return computeLookWorld(cameraBasis, yawOffsetDeg, pitchOffsetDeg);
+    }
+
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.START && e.phase != TickEvent.Phase.END) return;
