@@ -4,14 +4,19 @@ import com.grenadeMod.ModBlocks;
 import com.grenadeMod.ModEntities;
 import com.grenadeMod.grenadeMod;
 import com.grenadeMod.compat.HeavyMineBlock;
+import com.grenadeMod.compat.MineClusterBombContent;
+import com.grenadeMod.compat.MineClusterWarheadContent;
 import com.grenadeMod.compat.RadarSlugFilterClient;
 import com.grenadeMod.compat.RadarSlugFilterFeature;
 import com.grenadeMod.compat.RedstoneTimerBlock;
 import com.grenadeMod.compat.RedstoneTimerScreen;
+import com.grenadeMod.compat.rscamera.RsCameraUpgradeMenu;
+import com.grenadeMod.compat.rscamera.RsCameraUpgradeScreen;
 import com.grenadeMod.compat.StrikeWarheadContent;
 
 import com.grenadeMod.client.model.CigModel;
 import com.grenadeMod.client.model.HeavyCombatHelmetModel;
+import com.grenadeMod.client.model.Hydra70RocketModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.player.Player;
@@ -54,6 +59,7 @@ public final class ClientModEvents {
     public static void onRegisterLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(HeavyCombatHelmetModel.LAYER_LOCATION, HeavyCombatHelmetModel::createBodyLayer);
         event.registerLayerDefinition(CigModel.LAYER_LOCATION, CigModel::createBodyLayer);
+        event.registerLayerDefinition(Hydra70RocketModel.LAYER_LOCATION, Hydra70RocketModel::createBodyLayer);
     }
 
     @SubscribeEvent
@@ -61,6 +67,8 @@ public final class ClientModEvents {
         event.enqueueWork(() -> {
             ItemBlockRenderTypes.setRenderLayer(HeavyMineBlock.HEAVY_LAND_MINE.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(StrikeWarheadContent.ORDINANCE_HEAVY_STRIKE_WARHEAD_BLOCK.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(MineClusterWarheadContent.ORDINANCE_MINE_CLUSTER_WARHEAD_BLOCK.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(MineClusterBombContent.CLUSTER_OF_MINES_BLOCK.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(RedstoneTimerBlock.REDSTONE_TIMER.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.AIR_RAID_SIREN.get(), RenderType.cutout());
 
@@ -83,6 +91,11 @@ public final class ClientModEvents {
             MenuScreens.register(
                     com.grenadeMod.compat.turret.TurretGravityFeature.GRAVITY_MENU.get(),
                     com.grenadeMod.compat.turret.TurretGravityClient.Screen::new
+            );
+
+            MenuScreens.register(
+                    RsCameraUpgradeMenu.RS_CAMERA_UPGRADE_MENU.get(),
+                    RsCameraUpgradeScreen::new
             );
         });
     }

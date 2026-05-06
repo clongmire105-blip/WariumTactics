@@ -42,7 +42,10 @@ public class RsCameraMouseHandlerMixin {
         final double mult = f * f * f * 8.0D;
 
         double yawDeltaDeg = dx * mult * 0.15D;
-        double pitchDeltaDeg = dy * mult * 0.15D;
+
+        // Camera pitch convention (requested): mouse UP => +pitch, mouse DOWN => -pitch.
+        // Mouse dy is typically negative when moving up, so we invert here.
+        double pitchDeltaDeg = (-dy) * mult * 0.15D;
 
         // Zoom: tighter turn rate
         if (RsCameraClientState.isZoomed()) {

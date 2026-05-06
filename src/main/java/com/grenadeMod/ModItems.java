@@ -2,6 +2,7 @@ package com.grenadeMod;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import com.grenadeMod.compat.asval.AsValAnimatedItem;
 import com.grenadeMod.compat.ks23.Ks23AnimatedItem;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -100,6 +101,45 @@ public class ModItems {
     public static final RegistryObject<Item> KS23 = ITEMS.register(
             "ks23",
             Ks23AnimatedItem::new
+    );
+
+
+    public static final RegistryObject<Item> AS_VAL = ITEMS.register(
+            "as_val",
+            AsValAnimatedItem::new
+    );
+
+
+    public static final RegistryObject<Item> SMALL_FLAK_SHELL = ITEMS.register(
+            "small_flak_shell",
+            () -> new Item(new Item.Properties().stacksTo(16))
+    );
+
+
+
+    public static final RegistryObject<Item> ZOOM_LENS_UPGRADE = ITEMS.register(
+            "zoom_lens_upgrade",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final RegistryObject<Item> NV_PHOTOCELL = ITEMS.register(
+            "nv_photocell",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final RegistryObject<Item> LASER_DESIGNATOR = ITEMS.register(
+            "laser_designator",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final RegistryObject<Item> REMOTE_WEAPONS_COMPUTER = ITEMS.register(
+            "remote_weapons_computer",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+    );
+
+    public static final RegistryObject<Item> STEEL_HOUSING = ITEMS.register(
+            "steel_housing",
+            () -> new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
     );
 
     // Camera system: control keycard (links to RS Camera block)

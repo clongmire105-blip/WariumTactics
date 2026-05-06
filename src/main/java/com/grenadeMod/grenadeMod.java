@@ -1,6 +1,9 @@
 package com.grenadeMod;
 
 import com.grenadeMod.compat.HeavyMineBlock;
+import com.grenadeMod.compat.HydraRocketContent;
+import com.grenadeMod.compat.MineClusterBombContent;
+import com.grenadeMod.compat.MineClusterWarheadContent;
 import com.grenadeMod.compat.StrikeWarheadContent;
 import com.grenadeMod.compat.VsExplosionForcePatcher;
 import com.grenadeMod.config.WariumTacticsServerConfig;
@@ -38,6 +41,9 @@ public class grenadeMod {
         // Register Radar Transponder (menus + packets via common setup)
         com.grenadeMod.compat.RadarTransponderFeature.init(modEventBus);
 
+        // RS camera upgrade menu
+        com.grenadeMod.compat.rscamera.RsCameraUpgradeMenu.init(modEventBus);
+
         // Turret gravity menu
         com.grenadeMod.compat.turret.TurretGravityFeature.init(modEventBus);
 
@@ -63,9 +69,24 @@ public class grenadeMod {
         StrikeWarheadContent.BLOCKS.register(modEventBus);
         StrikeWarheadContent.ITEMS.register(modEventBus);
 
+        // Register Mine Cluster content
+        MineClusterWarheadContent.BLOCKS.register(modEventBus);
+        MineClusterWarheadContent.ITEMS.register(modEventBus);
+        MineClusterBombContent.BLOCKS.register(modEventBus);
+        MineClusterBombContent.ITEMS.register(modEventBus);
+        MineClusterBombContent.BLOCK_ENTITIES.register(modEventBus);
+
         // Register the new Heavy Mine
         HeavyMineBlock.BLOCKS.register(modEventBus);
         HeavyMineBlock.ITEMS.register(modEventBus);
+
+
+        // Register Hydra rocket pod content
+        HydraRocketContent.BLOCKS.register(modEventBus);
+        HydraRocketContent.ITEMS.register(modEventBus);
+        HydraRocketContent.BLOCK_ENTITIES.register(modEventBus);
+        HydraRocketContent.ENTITIES.register(modEventBus);
+        HydraRocketContent.PARTICLES.register(modEventBus);
 
         // Register the Redstone Timer
         com.grenadeMod.compat.RedstoneTimerBlock.BLOCKS.register(modEventBus);

@@ -1,14 +1,10 @@
 package com.grenadeMod.compat;
 
 import com.grenadeMod.grenadeMod;
-import java.util.HashSet;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -17,7 +13,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
@@ -26,6 +25,7 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -57,7 +57,7 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
                 .strength(1.0F)
                 .sound(SoundType.METAL)
                 .noOcclusion()
-        );
+                .requiresCorrectToolForDrops());
         this.registerDefaultState(this.stateDefinition.any()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(FACE, AttachFace.FLOOR)
@@ -101,13 +101,13 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
         }
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
-        } else {
-            BlockEntity blockentity = level.getBlockEntity(pos);
-            if (blockentity instanceof RedstoneTimerBlockEntity timerBE) {
-                NetworkHooks.openScreen((net.minecraft.server.level.ServerPlayer) player, timerBE, buf -> buf.writeBlockPos(pos));
-            }
-            return InteractionResult.CONSUME;
         }
+
+        BlockEntity blockentity = level.getBlockEntity(pos);
+        if (blockentity instanceof RedstoneTimerBlockEntity timerBE) {
+            NetworkHooks.openScreen((net.minecraft.server.level.ServerPlayer) player, timerBE, buf -> buf.writeBlockPos(pos));
+        }
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -124,10 +124,8 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
     @Override
     public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
         super.onPlace(state, level, pos, oldState, isMoving);
-        if (!level.isClientSide) {
-            // Ideally trigger GUI here for the player who placed it.
-            // But onPlace doesn't give us the player easily. 
-            // We might need to handle this in Item.useOn or similar.
+        if (!level.isClientSide && !oldState.is(state.getBlock())) {
+            evaluateAndSchedule((ServerLevel) level, pos, state);
         }
     }
 
@@ -151,56 +149,129 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
         return this.getSignal(state, level, pos, direction);
     }
 
-    private static final ThreadLocal<Set<BlockPos>> CALCULATING_POSITIONS = ThreadLocal.withInitial(HashSet::new);
-
     @Override
     public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
-        if (direction != state.getValue(FACING)) {
-            return 0;
-        }
-
-        int baseSignal = state.getValue(POWERED) ? 15 : 0;
-
-        if (level instanceof Level l) {
-            Set<BlockPos> calculating = CALCULATING_POSITIONS.get();
-            if (!calculating.contains(pos)) {
-                calculating.add(pos);
-                try {
-                    int maxIncoming = 0;
-                    for (Direction dir : Direction.values()) {
-                        int incoming = l.getSignal(pos.relative(dir), dir);
-                        if (incoming > maxIncoming) maxIncoming = incoming;
-                    }
-                    return Math.max(baseSignal, maxIncoming);
-                } finally {
-                    calculating.remove(pos);
-                }
-            }
-        }
-        return baseSignal;
+        return state.getValue(POWERED) && direction == state.getValue(FACING) ? 15 : 0;
     }
 
     @Override
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
-        level.updateNeighborsAt(pos, this);
+        super.neighborChanged(state, level, pos, block, fromPos, isMoving);
+        if (!level.isClientSide) {
+            evaluateAndSchedule((ServerLevel) level, pos, state);
+        }
     }
 
     @Override
-    public void tick(BlockState state, net.minecraft.server.level.ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
-        // Handled by BlockEntity ticker
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (!(be instanceof RedstoneTimerBlockEntity timerBE)) {
+            return;
+        }
+
+        timerBE.scheduled = false;
+
+        boolean powered = state.getValue(POWERED);
+        boolean hasInput = hasTimerInput(level, pos, state);
+
+        if (powered) {
+            setPowered(level, pos, state, false);
+
+            if (hasInput) {
+                armAndSchedule(level, pos, level.getBlockState(pos), timerBE);
+            } else if (timerBE.armed) {
+                timerBE.armed = false;
+                timerBE.setChanged();
+            }
+            return;
+        }
+
+        if (!timerBE.armed) {
+            return;
+        }
+
+        if (!hasInput) {
+            timerBE.armed = false;
+            timerBE.setChanged();
+            return;
+        }
+
+        timerBE.armed = false;
+        timerBE.setChanged();
+        setPowered(level, pos, state, true);
+        timerBE.scheduled = true;
+        level.scheduleTick(pos, this, 1);
     }
 
     @Nullable
     @Override
-    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return type == BLOCK_ENTITY_TYPE.get() ? (level1, pos1, state1, blockEntity) -> RedstoneTimerBlockEntity.tick(level1, pos1, state1, (RedstoneTimerBlockEntity) blockEntity) : null;
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return null;
+    }
+
+    private static boolean hasTimerInput(Level level, BlockPos pos, BlockState state) {
+        Direction outputDir = state.getValue(FACING);
+        for (Direction dir : Direction.values()) {
+            if (dir == outputDir) {
+                continue;
+            }
+            if (level.getSignal(pos.relative(dir), dir) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void evaluateAndSchedule(ServerLevel level, BlockPos pos, BlockState state) {
+        BlockEntity be = level.getBlockEntity(pos);
+        if (!(be instanceof RedstoneTimerBlockEntity timerBE)) {
+            return;
+        }
+
+        if (state.getValue(POWERED)) {
+            return;
+        }
+
+        boolean hasInput = hasTimerInput(level, pos, state);
+        if (hasInput) {
+            armAndSchedule(level, pos, state, timerBE);
+        } else if (timerBE.armed || timerBE.scheduled) {
+            timerBE.armed = false;
+            timerBE.scheduled = false;
+            timerBE.setChanged();
+        }
+    }
+
+    private static void armAndSchedule(ServerLevel level, BlockPos pos, BlockState state, RedstoneTimerBlockEntity timerBE) {
+        if (timerBE.scheduled) {
+            return;
+        }
+
+        timerBE.armed = true;
+        timerBE.scheduled = true;
+        timerBE.setChanged();
+
+        int delayTicks = Math.max(0, timerBE.delay);
+        level.scheduleTick(pos, state.getBlock(), Math.max(1, delayTicks));
+    }
+
+    private static void setPowered(ServerLevel level, BlockPos pos, BlockState state, boolean powered) {
+        if (state.getValue(POWERED) == powered) {
+            return;
+        }
+
+        BlockState newState = state.setValue(POWERED, powered);
+        level.setBlock(pos, newState, 3);
+        level.updateNeighborsAt(pos, newState.getBlock());
+        level.updateNeighborsAt(pos.relative(state.getValue(FACING)), newState.getBlock());
     }
 
     // --- Block Entity ---
 
     public static class RedstoneTimerBlockEntity extends BlockEntity implements MenuProvider {
         private int delay = 10;
-        private int remainingTicks = -1;
+        private boolean armed = false;
+        private boolean scheduled = false;
 
         public RedstoneTimerBlockEntity(BlockPos pos, BlockState state) {
             super(BLOCK_ENTITY_TYPE.get(), pos, state);
@@ -222,26 +293,32 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
         }
 
         public void setDelay(int delay) {
-            this.delay = delay;
-            this.remainingTicks = -1; // Reset countdown on change
+            this.delay = Math.max(0, delay);
+            this.armed = false;
+            this.scheduled = false;
             setChanged();
-            if (level != null && !level.isClientSide) {
+
+            if (level instanceof ServerLevel serverLevel) {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+                if (!getBlockState().getValue(POWERED) && hasTimerInput(serverLevel, worldPosition, getBlockState())) {
+                    armAndSchedule(serverLevel, worldPosition, getBlockState(), this);
+                }
             }
         }
 
         @Override
         public void load(net.minecraft.nbt.CompoundTag tag) {
             super.load(tag);
-            this.delay = tag.getInt("Delay");
-            this.remainingTicks = tag.getInt("RemainingTicks");
+            this.delay = Math.max(0, tag.getInt("Delay"));
+            this.armed = tag.getBoolean("Armed");
+            this.scheduled = false;
         }
 
         @Override
         protected void saveAdditional(net.minecraft.nbt.CompoundTag tag) {
             super.saveAdditional(tag);
             tag.putInt("Delay", this.delay);
-            tag.putInt("RemainingTicks", this.remainingTicks);
+            tag.putBoolean("Armed", this.armed);
         }
 
         @Override
@@ -252,47 +329,6 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
         @Override
         public net.minecraft.nbt.CompoundTag getUpdateTag() {
             return saveWithoutMetadata();
-        }
-
-        public static void tick(Level level, BlockPos pos, BlockState state, RedstoneTimerBlockEntity blockEntity) {
-            if (level.isClientSide) return;
-
-            boolean isPowered = state.getValue(POWERED);
-            Direction facing = state.getValue(FACING);
-
-            if (isPowered) {
-                // We are in the 1-tick ON pulse
-                if (blockEntity.remainingTicks > 0) {
-                    blockEntity.remainingTicks--;
-                } else {
-                    // Pulse finished
-                    level.setBlock(pos, state.setValue(POWERED, false), 3);
-                    blockEntity.remainingTicks = -1;
-                }
-            } else {
-                int maxIncoming = 0;
-                for (Direction dir : Direction.values()) {
-                    int incoming = level.getSignal(pos.relative(dir), dir);
-                    if (incoming > maxIncoming) maxIncoming = incoming;
-                }
-
-                if (maxIncoming > 0) {
-                    if (blockEntity.remainingTicks == -1) {
-                        blockEntity.remainingTicks = blockEntity.delay;
-                    }
-
-                    if (blockEntity.remainingTicks > 0) {
-                        blockEntity.remainingTicks--;
-                    } else {
-                        // Delay finished, start pulse
-                        level.setBlock(pos, state.setValue(POWERED, true), 3);
-                        blockEntity.remainingTicks = 1; // 1 tick pulse
-                    }
-                } else {
-                    // No input signal, reset countdown
-                    blockEntity.remainingTicks = -1;
-                }
-            }
         }
     }
 
@@ -329,12 +365,10 @@ public class RedstoneTimerBlock extends FaceAttachedHorizontalDirectionalBlock i
     public static class RedstoneTimerMenu extends AbstractContainerMenu {
         private final RedstoneTimerBlockEntity blockEntity;
 
-        // Client constructor
         public RedstoneTimerMenu(int id, Inventory inv, FriendlyByteBuf extraData) {
             this(id, inv, (RedstoneTimerBlockEntity) inv.player.level().getBlockEntity(extraData.readBlockPos()));
         }
 
-        // Server constructor
         public RedstoneTimerMenu(int id, Inventory inv, RedstoneTimerBlockEntity entity) {
             super(REDSTONE_TIMER_MENU.get(), id);
             this.blockEntity = entity;

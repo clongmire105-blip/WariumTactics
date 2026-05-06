@@ -1,8 +1,0 @@
-{
-  "variants": {
-    "facing=north": { "model": "wariumtactics:block/camera" },
-    "facing=south": { "model": "wariumtactics:block/camera", "y": 180 },
-    "facing=west":  { "model": "wariumtactics:block/camera", "y": 270 },
-    "facing=east":  { "model": "wariumtactics:block/camera", "y": 90 }
-  }
-}

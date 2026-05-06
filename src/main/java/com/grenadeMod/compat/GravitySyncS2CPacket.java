@@ -1,6 +1,5 @@
 package com.grenadeMod.compat;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
@@ -27,10 +26,11 @@ public class GravitySyncS2CPacket {
     }
 
     public static void handle(GravitySyncS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (Minecraft.getInstance() == null) return;
-            GravityConfigClient.onServerGravity(msg.shaftPos, msg.gravity);
-        });
+        ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> {
+                    if (net.minecraft.client.Minecraft.getInstance() == null) return;
+                    GravityConfigClient.onServerGravity(msg.shaftPos, msg.gravity);
+                }));
         ctx.get().setPacketHandled(true);
     }
 }

@@ -12,6 +12,8 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 
+import com.grenadeMod.compat.rscamera.RsCameraAimLinkSavedData;
+
 import java.util.*;
 
 /**
@@ -27,6 +29,8 @@ public class WeaponHudService {
     private static final Map<ResourceLocation, String> ABBREV = new HashMap<>();
     private static final Set<ResourceLocation> COOLDOWN_WEAPONS = new HashSet<>();
     private static final Map<ResourceLocation, Integer> AMMO_CAP_OVERRIDE = new HashMap<>();
+    private static final Map<Long, Long> LEGACY_SCAN_COOLDOWN = new HashMap<>();
+    private static final long LEGACY_SCAN_INTERVAL_TICKS = 100L;
 
     private static final ResourceLocation AUTOCANNON_DRUM = new ResourceLocation("crusty_chunks", "autocannon_drum");
 
@@ -43,8 +47,9 @@ public class WeaponHudService {
         put("crusty_chunks", "battle_cannon_breech", "BCN");
         put("crusty_chunks", "artillerybreech", "ART");
 
-        put("crusty_chunks", "rocket_pod", "RKT");
-        put("crusty_chunks", "large_rocket_pod", "RKT-L");
+        put("crusty_chunks", "rocket_pod", "RKT-AT");
+        put("wariumtactics", "hydra_rocket_pod", "RKT-L");
+        put("crusty_chunks", "large_rocket_pod", "RKT-H");
         put("crusty_chunks", "countermeasure_dispenser", "CM");
         put("crusty_chunks", "minigun", "MINI");
 
@@ -57,6 +62,7 @@ public class WeaponHudService {
         put("crusty_chunks", "gas_bomb", "GAS");
         put("crusty_chunks", "small_bomb", "BMB-S");
         put("crusty_chunks", "cluster_of_bombs", "CBM");
+        put("wariumtactics", "cluster_of_mines", "CBM-M");
         put("crusty_chunks", "fission_bomb", "BMB-M");
         put("crusty_chunks", "fusion_bomb", "BMB-M");
         put("crusty_chunks", "redstone_tnt", "BMB-M");
@@ -73,7 +79,8 @@ public class WeaponHudService {
 
         // capacity overrides
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "rocket_pod"), 9);
-        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "large_rocket_pod"), 18);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("wariumtactics", "hydra_rocket_pod"), 19);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "large_rocket_pod"), 4);
         // Countermeasure launcher uses a persistent "Ammo" counter with a hard max of 12.
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "countermeasure_dispenser"), 12);
 
@@ -96,6 +103,7 @@ public class WeaponHudService {
         }) {
             AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", p), 1);
         }
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("wariumtactics", "cluster_of_mines"), 1);
     }
 
     private static void put(String ns, String path, String abbr) {
@@ -104,6 +112,23 @@ public class WeaponHudService {
 
     public static boolean hasAbbrev(ResourceLocation id) {
         return ABBREV.containsKey(id);
+    }
+
+    /**
+     * Read the current radar target count from the linked control node.
+     *
+     * WariumVS radar procedures write the live target count to the control node BE persistent data
+     * under the key "Targets". Reading that cached value is much cheaper and more reliable than
+     * trying to rediscover radar blocks or query VS ships during HUD rendering.
+     */
+    public static int readRadarTargetCount(ServerLevel level, BlockPos controlPos) {
+        if (level == null || controlPos == null) return 0;
+
+        BlockEntity be = level.getBlockEntity(controlPos);
+        if (be == null) return 0;
+
+        CompoundTag tag = be.getPersistentData();
+        return Math.max(0, safeInt(tag, "Targets"));
     }
 
     public static List<String> buildWeaponLines(ServerLevel level, BlockPos controlPos, int channel) {
@@ -130,10 +155,18 @@ public class WeaponHudService {
                 if (ab == null) continue;
 
                 CompoundTag tag = be.getPersistentData();
+                boolean camLinked = false;
+                try {
+                    camLinked = RsCameraAimLinkSavedData.get(level).isWeaponLinked(weaponPos);
+                } catch (Throwable ignored) {}
                 if (COOLDOWN_WEAPONS.contains(id)) {
-                    out.add(formatCooldownLine(ab, tag));
+                    String line = formatCooldownLine(ab, tag);
+                    if (camLinked) line = "[CAM] " + line;
+                    out.add(line);
                 } else {
-                    out.add(formatAmmoLine(level, be, id, ab));
+                    String line = formatAmmoLine(level, be, id, ab);
+                    if (camLinked) line = "[CAM] " + line;
+                    out.add(line);
                 }
 
                 if (out.size() >= 6) return out;
@@ -143,7 +176,16 @@ public class WeaponHudService {
         }
 
         // Fallback world scan for older links that predate SavedData migration.
-        int rChunks = 2; // ~64 blocks
+        // Keep it throttled so legacy support does not turn into a recurring TPS hitch.
+        long gt = level.getGameTime();
+        long controlKey = controlPos.asLong();
+        Long lastLegacyScan = LEGACY_SCAN_COOLDOWN.get(controlKey);
+        if (lastLegacyScan != null && (gt - lastLegacyScan) < LEGACY_SCAN_INTERVAL_TICKS) {
+            return out;
+        }
+        LEGACY_SCAN_COOLDOWN.put(controlKey, gt);
+
+        int rChunks = 2; // preserve legacy reach, but scan infrequently and persist the result
         for (int cx = -rChunks; cx <= rChunks; cx++) {
             for (int cz = -rChunks; cz <= rChunks; cz++) {
                 BlockPos p = controlPos.offset(cx * 16, 0, cz * 16);
@@ -157,7 +199,6 @@ public class WeaponHudService {
 
                     int ch = tag.contains("WeaponHudChannel") ? tag.getInt("WeaponHudChannel")
                             : (tag.contains("WeaponChannel") ? tag.getInt("WeaponChannel") : -1);
-                    if (ch != channel) continue;
 
                     BlockState state = level.getBlockState(be.getBlockPos());
                     ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
@@ -166,10 +207,24 @@ public class WeaponHudService {
                     String ab = ABBREV.get(id);
                     if (ab == null) continue; // strict whitelist
 
+                    // Persist the discovered legacy link so future HUD requests do not rescan.
+                    linksData.linkWeapon(controlPos, ch, be.getBlockPos());
+
+                    if (ch != channel) continue;
+
+                    boolean camLinked = false;
+                    try {
+                        camLinked = RsCameraAimLinkSavedData.get(level).isWeaponLinked(be.getBlockPos());
+                    } catch (Throwable ignored) {}
+
                     if (COOLDOWN_WEAPONS.contains(id)) {
-                        out.add(formatCooldownLine(ab, tag));
+                        String line = formatCooldownLine(ab, tag);
+                        if (camLinked) line = "[CAM] " + line;
+                        out.add(line);
                     } else {
-                        out.add(formatAmmoLine(level, be, id, ab));
+                        String line = formatAmmoLine(level, be, id, ab);
+                        if (camLinked) line = "[CAM] " + line;
+                        out.add(line);
                     }
 
                     if (out.size() >= 6) return out;
@@ -328,10 +383,9 @@ public class WeaponHudService {
             ResourceLocation bid = ForgeRegistries.BLOCKS.getKey(level.getBlockState(p).getBlock());
             if (bid == null) continue;
 
-            // WariumTactics Drop Fuel Tank head
-            if ("wariumtactics".equals(bid.getNamespace()) && "drop_fuel_tank".equals(bid.getPath())) {
-                return "FT";
-            }
+            // WariumTactics heads
+            if ("wariumtactics".equals(bid.getNamespace()) && "drop_fuel_tank".equals(bid.getPath())) return "FT";
+            if ("wariumtactics".equals(bid.getNamespace()) && "ordinance_mine_cluster_warhead_block".equals(bid.getPath())) return "MCL";
 
             if (!"crusty_chunks".equals(bid.getNamespace())) continue;
             String path = bid.getPath();
@@ -426,4 +480,16 @@ public class WeaponHudService {
         }
         return false;
     }
+
+    private static int safeInt(CompoundTag tag, String key) {
+        if (tag == null || key == null || !tag.contains(key)) return 0;
+        try {
+            return (int) Math.floor(tag.getDouble(key));
+        } catch (Throwable ignored) {}
+        try {
+            return tag.getInt(key);
+        } catch (Throwable ignored) {}
+        return 0;
+    }
+
 }

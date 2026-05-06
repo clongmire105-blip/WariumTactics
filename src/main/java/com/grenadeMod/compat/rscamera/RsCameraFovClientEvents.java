@@ -19,7 +19,7 @@ public class RsCameraFovClientEvents {
         if (mc.player == null) return;
         if (!mc.options.getCameraType().isFirstPerson()) return;
 
-        if (RsCameraClientState.isViewing() && RsCameraClientState.isZoomed()) {
+        if (RsCameraClientState.isViewing() && RsCameraClientState.canUseZoom() && RsCameraClientState.isZoomed()) {
             event.setFOV(event.getFOV() * ZOOM_MULT);
         }
     }

@@ -4,6 +4,8 @@ import com.grenadeMod.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -12,18 +14,28 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.network.NetworkHooks;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.jetbrains.annotations.Nullable;
 
-/** New RS camera anchor block. */
-public class RsCameraBlock extends Block {
+public class RsCameraBlock extends Block implements EntityBlock {
 
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    private static final ResourceLocation ATTACHMENT_TOOL_ID = new ResourceLocation("valkyrien_warium", "vehicular_wrench");
+    private static final ResourceLocation MULTI_ATTACHMENT_TOOL_ID = new ResourceLocation("valkyrien_warium", "multi_attatchment_tool");
+    private static final ResourceLocation ALUMINUM_PLATING_ID = new ResourceLocation("crusty_chunks", "aluminum_plating");
+    private static final ResourceLocation STEEL_PLATING_ID = new ResourceLocation("crusty_chunks", "steel_plating");
 
     public RsCameraBlock(Properties props) {
         super(props);
@@ -37,7 +49,6 @@ public class RsCameraBlock extends Block {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        // Camera looks opposite of placement direction
         Direction facing = ctx.getHorizontalDirection().getOpposite();
         return this.defaultBlockState().setValue(FACING, facing);
     }
@@ -47,10 +58,19 @@ public class RsCameraBlock extends Block {
         ItemStack stack = player.getItemInHand(hand);
         if (stack.isEmpty()) return InteractionResult.PASS;
 
-        // Link the camera control card to this RS camera.
+        if (isAttachmentTool(stack)) {
+            if (!level.isClientSide && player instanceof ServerPlayer sp) {
+                BlockEntity be = level.getBlockEntity(pos);
+                if (be instanceof RsCameraBlockEntity rbe) {
+                    NetworkHooks.openScreen(sp, rbe, pos);
+                }
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
         if (stack.getItem() == ModItems.CAMERA_CONTROL_CARD.get()) {
-            if (!level.isClientSide) {
-                CameraControlCardItem.linkToCamera(stack, level, pos);
+            if (!level.isClientSide && level instanceof ServerLevel sl) {
+                CameraControlCardItem.linkToCamera(stack, sl, pos, (player instanceof ServerPlayer sp) ? sp : null);
                 level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.75f, 1.2f);
                 if (player instanceof ServerPlayer sp) {
                     sp.displayClientMessage(Component.literal("Linked camera control card."), true);
@@ -60,5 +80,68 @@ public class RsCameraBlock extends Block {
         }
 
         return InteractionResult.PASS;
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (!level.isClientSide && state.getBlock() != newState.getBlock()) {
+            try {
+                BlockEntity be = level.getBlockEntity(pos);
+                if (be instanceof RsCameraBlockEntity rbe && level instanceof ServerLevel sl) {
+                    rbe.discardOwnedEntities(sl);
+                    // Intentionally do NOT drop upgrades here. Player mining handles that separately.
+                    rbe.clearUpgradesWithoutDrop();
+                }
+            } catch (Throwable ignored) {}
+        }
+        super.onRemove(state, level, pos, newState, isMoving);
+    }
+
+    @Override
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide) {
+            BlockEntity be = level.getBlockEntity(pos);
+            if (be instanceof RsCameraBlockEntity rbe) {
+                rbe.dropUpgrades();
+            }
+        }
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+    public float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
+        BlockState ref = getReferenceArmorState(level, pos);
+        if (ref != null && ref.getBlock() != this) {
+            return ref.getBlock().getDestroyProgress(ref, player, level, pos);
+        }
+        return super.getDestroyProgress(state, player, level, pos);
+    }
+
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, Explosion explosion) {
+        BlockState ref = getReferenceArmorState(level, pos);
+        if (ref != null && ref.getBlock() != this) {
+            return ref.getExplosionResistance(level, pos, explosion);
+        }
+        return super.getExplosionResistance();
+    }
+
+    private static boolean isAttachmentTool(ItemStack stack) {
+        ResourceLocation key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return key != null && (ATTACHMENT_TOOL_ID.equals(key) || MULTI_ATTACHMENT_TOOL_ID.equals(key));
+    }
+
+    @Nullable
+    private static BlockState getReferenceArmorState(BlockGetter level, BlockPos pos) {
+        ResourceLocation key = STEEL_PLATING_ID;
+        if (level.getBlockEntity(pos) instanceof RsCameraBlockEntity rbe && !rbe.hasSteelHousingUpgrade()) {
+            key = ALUMINUM_PLATING_ID;
+        }
+        Block block = ForgeRegistries.BLOCKS.getValue(key);
+        return block != null ? block.defaultBlockState() : null;
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new RsCameraBlockEntity(pos, state);
     }
 }

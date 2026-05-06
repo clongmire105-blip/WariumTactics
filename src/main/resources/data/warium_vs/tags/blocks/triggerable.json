@@ -4,6 +4,7 @@
     "crusty_chunks:light_machine_gun",
     "crusty_chunks:machine_gun",
     "crusty_chunks:heavy_machine_gun",
+    "crusty_chunks:minigun",
     "crusty_chunks:flame_thrower",
     "crusty_chunks:rotary_auto_cannon",
     "crusty_chunks:light_autocannon",
@@ -29,6 +30,8 @@
     "crusty_chunks:ordinance_heavy_warhead",
     "crusty_chunks:ordinance_incendiary_warhead",
     "crusty_chunks:ordinance_kinetic_head",
-    "crusty_chunks:ordinance_cluster_warhead"
+    "crusty_chunks:ordinance_cluster_warhead",
+    "wariumtactics:cluster_of_mines",
+    "wariumtactics:hydra_rocket_pod"
   ]
 }

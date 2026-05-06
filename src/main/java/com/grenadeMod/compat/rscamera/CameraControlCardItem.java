@@ -1,7 +1,8 @@
 package com.grenadeMod.compat.rscamera;
 
-import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.ModEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -10,23 +11,35 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Camera control keycard.
  *
- * - Right-click RS Camera block to link.
- * - While seated, right-click in the air to toggle remote camera view.
+ * Tallyho-style behavior:
+ * - Right-click RS Camera block to link (spawns the camera entity immediately and stores its UUID).
+ * - While seated, right-click in the air to toggle remote camera view (reuses the stored entity).
  */
 public class CameraControlCardItem extends Item {
 
     private static final String TAG_LINKED_POS = "RsCamPos";
     private static final String TAG_LINKED_DIM = "RsCamDim";
+    // --- Camera mount offsets (tweak these to taste) ---
+    // All offsets are relative to Vec3.atCenterOf(camPos).
+    // TOP: camera eye above the block center.
+    private static final double EYE_TOP_Y = 0.90D;
+    // BOTTOM: camera eye below the block center.
+    private static final double EYE_BOTTOM_Y = -0.90D;
+    // FRONT: camera eye pushed forward along block facing, plus a small vertical offset.
+    private static final double EYE_FRONT_OUT = 0.90D;
+    private static final double EYE_FRONT_Y = 0.00D;
 
     public CameraControlCardItem(Properties props) {
         super(props);
@@ -37,12 +50,13 @@ public class CameraControlCardItem extends Item {
         return UseAnim.NONE;
     }
 
-    public static void linkToCamera(ItemStack stack, Level level, BlockPos pos) {
+    /** Link the card to an RS camera block and spawn the persistent camera entity (Tallyho-style). */
+    public static void linkToCamera(ItemStack stack, ServerLevel level, BlockPos pos, ServerPlayer owner) {
         if (stack == null || pos == null || level == null) return;
+
         CompoundTag tag = stack.getOrCreateTag();
         tag.putLong(TAG_LINKED_POS, pos.asLong());
-        ResourceLocation dimId = level.dimension().location();
-        tag.putString(TAG_LINKED_DIM, dimId.toString());
+        tag.putString(TAG_LINKED_DIM, level.dimension().location().toString());
     }
 
     public static BlockPos getLinkedPos(ItemStack stack) {
@@ -65,7 +79,7 @@ public class CameraControlCardItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (level.isClientSide) {
-            // server authoritative; just let swing
+            // Server authoritative; just let swing.
             return InteractionResultHolder.success(stack);
         }
 
@@ -118,7 +132,14 @@ public class CameraControlCardItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
 
-        RsCameraViewState.startViewing(sp, vehicle, dimKey, linkPos);
+        // Ensure the camera block owns a persistent camera entity (one per camera block).
+        RsRemoteCameraEntity camEnt = RsCameraEntityManager.ensure(targetLevel, linkPos, sp);
+        if (camEnt == null) {
+            sp.displayClientMessage(net.minecraft.network.chat.Component.literal("Failed to ensure camera entity."), true);
+            return InteractionResultHolder.pass(stack);
+        }
+
+        RsCameraViewState.startViewing(sp, vehicle, dimKey, linkPos, camEnt);
         return InteractionResultHolder.success(stack);
     }
 }

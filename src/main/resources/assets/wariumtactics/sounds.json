@@ -34,5 +34,38 @@
         "stream": true
       }
     ]
+  },
+  "aws_ru_radar_ping": {
+    "category": "block",
+    "subtitle": "subtitles.wariumtactics.aws_ru_radar_ping",
+    "sounds": [
+      "wariumtactics:aws_ru_radar_ping"
+    ]
+  },
+  "aws_ru_radar_lock": {
+    "category": "block",
+    "subtitle": "subtitles.wariumtactics.aws_ru_radar_lock",
+    "sounds": [
+      "wariumtactics:aws_ru_radar_lock"
+    ]
+  },
+  "aws_ru_missile_launch": {
+    "category": "block",
+    "subtitle": "subtitles.wariumtactics.aws_ru_missile_launch",
+    "sounds": [
+      "wariumtactics:aws_ru_missile_launch"
+    ]
+  },
+  "rac_distant_shot": {
+    "category": "block",
+    "sounds": [
+      "wariumtactics:rac_distant_shot"
+    ]
+  },
+  "rac_distant_brttt": {
+    "category": "block",
+    "sounds": [
+      "wariumtactics:rac_distant_brttt"
+    ]
   }
 }

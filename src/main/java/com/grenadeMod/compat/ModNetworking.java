@@ -2,8 +2,10 @@ package com.grenadeMod.compat;
 
 import com.grenadeMod.grenadeMod;
 import com.grenadeMod.ModItems;
+import com.grenadeMod.compat.asval.AsValAnimatedItem;
 import com.grenadeMod.compat.ks23.Ks23AnimatedItem;
 import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -15,6 +17,7 @@ import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.function.Supplier;
 
@@ -53,6 +56,22 @@ public class ModNetworking {
     /** Back-compat overload (NOT reliable for retriggering identical keys). Prefer the seq overload. */
     public static void sendKs23Anim(ServerPlayer target, String animKey) {
         sendKs23Anim(target, animKey, System.nanoTime());
+    }
+
+    public static void sendAsValAnim(ServerPlayer shooter, String animKey, long seq) {
+        INSTANCE.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> shooter),
+                new AsValAnimS2CPacket(shooter.getId(), animKey, seq));
+    }
+
+    public static void sendAsValState(ServerPlayer player, ItemStack gunStack) {
+        CompoundTag tag = gunStack.getOrCreateTag();
+        INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+                new AsValStateS2CPacket(
+                        tag.getBoolean(AsValAnimatedItem.NBT_LOADED),
+                        tag.getDouble(AsValAnimatedItem.NBT_AMMO),
+                        tag.getString(AsValAnimatedItem.NBT_TYPE),
+                        tag.getBoolean(AsValAnimatedItem.NBT_ACTION)
+                ));
     }
 
     /** KS-23: client camera recoil kick (pitch up, yaw left/right). */
@@ -97,6 +116,21 @@ public class ModNetworking {
         INSTANCE.registerMessage(id++, Ks23AimTogglePacket.class,
                 Ks23AimTogglePacket::encode, Ks23AimTogglePacket::decode, Ks23AimTogglePacket::handle);
 
+        INSTANCE.registerMessage(id++, AsValAnimS2CPacket.class,
+                AsValAnimS2CPacket::encode, AsValAnimS2CPacket::decode, AsValAnimS2CPacket::handle);
+
+        INSTANCE.registerMessage(id++, AsValStateS2CPacket.class,
+                AsValStateS2CPacket::encode, AsValStateS2CPacket::decode, AsValStateS2CPacket::handle);
+
+        INSTANCE.registerMessage(id++, AsValAimTogglePacket.class,
+                AsValAimTogglePacket::encode, AsValAimTogglePacket::decode, AsValAimTogglePacket::handle);
+
+        INSTANCE.registerMessage(id++, AsValReloadPacket.class,
+                AsValReloadPacket::encode, AsValReloadPacket::decode, AsValReloadPacket::handle);
+
+        INSTANCE.registerMessage(id++, AsValFirePacket.class,
+                AsValFirePacket::encode, AsValFirePacket::decode, AsValFirePacket::handle);
+
         // Fuel HUD packets
         INSTANCE.registerMessage(id++, com.grenadeMod.compat.fuel.RequestFuelSummaryC2SPacket.class,
                 com.grenadeMod.compat.fuel.RequestFuelSummaryC2SPacket::encode,
@@ -132,10 +166,103 @@ public class ModNetworking {
                 com.grenadeMod.compat.rscamera.RsCameraStartS2CPacket::decode,
                 com.grenadeMod.compat.rscamera.RsCameraStartS2CPacket::handle);
 
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraHudUpdateS2CPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraHudUpdateS2CPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraHudUpdateS2CPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraHudUpdateS2CPacket::handle);
+
         INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket.class,
                 com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket::encode,
                 com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket::decode,
                 com.grenadeMod.compat.rscamera.RsCameraStopS2CPacket::handle);
+
+        // RS camera possession: client->server controls
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraLookC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraLookC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraLookC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraLookC2SPacket::handle);
+
+        // RS camera possession: client->server offsets for driving camera-linked weapon aim
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraAimOffsetsC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraAimOffsetsC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraAimOffsetsC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraAimOffsetsC2SPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraStopC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraStopC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraStopC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraStopC2SPacket::handle);
+
+        // RS camera HUD config (hex color + HUD ON/OFF)
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.SetRsCameraHudConfigC2SPacket.class,
+                com.grenadeMod.compat.rscamera.SetRsCameraHudConfigC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.SetRsCameraHudConfigC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.SetRsCameraHudConfigC2SPacket::handle);
+
+        // RS camera night vision toggle while viewing (keybind I)
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraNightVisionToggleC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraNightVisionToggleC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraNightVisionToggleC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraNightVisionToggleC2SPacket::handle);
+
+        // RS camera -> control node linking (ship-safe)
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraLinkC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraLinkC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraLinkC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraLinkC2SPacket::handle);
+
+        // RS camera -> weapon aim linking via crusty_chunks:cable (ship-safe)
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraAimSelectC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraAimSelectC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraAimSelectC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraAimSelectC2SPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraAimLinkC2SPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraAimLinkC2SPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraAimLinkC2SPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraAimLinkC2SPacket::handle);
+
+        // RS camera: link feedback overlay (ship-safe)
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.rscamera.RsCameraLinkFeedbackS2CPacket.class,
+                com.grenadeMod.compat.rscamera.RsCameraLinkFeedbackS2CPacket::encode,
+                com.grenadeMod.compat.rscamera.RsCameraLinkFeedbackS2CPacket::decode,
+                com.grenadeMod.compat.rscamera.RsCameraLinkFeedbackS2CPacket::handle);
+
+        // Modular radar map screen packets
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.radar.OpenModularRadarMapS2CPacket.class,
+                com.grenadeMod.compat.radar.OpenModularRadarMapS2CPacket::encode,
+                com.grenadeMod.compat.radar.OpenModularRadarMapS2CPacket::decode,
+                com.grenadeMod.compat.radar.OpenModularRadarMapS2CPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.radar.ModularRadarSnapshotS2CPacket.class,
+                com.grenadeMod.compat.radar.ModularRadarSnapshotS2CPacket::encode,
+                com.grenadeMod.compat.radar.ModularRadarSnapshotS2CPacket::decode,
+                com.grenadeMod.compat.radar.ModularRadarSnapshotS2CPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.radar.RequestModularRadarSnapshotC2SPacket.class,
+                com.grenadeMod.compat.radar.RequestModularRadarSnapshotC2SPacket::encode,
+                com.grenadeMod.compat.radar.RequestModularRadarSnapshotC2SPacket::decode,
+                com.grenadeMod.compat.radar.RequestModularRadarSnapshotC2SPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.radar.SmallRadarHudSnapshotS2CPacket.class,
+                com.grenadeMod.compat.radar.SmallRadarHudSnapshotS2CPacket::encode,
+                com.grenadeMod.compat.radar.SmallRadarHudSnapshotS2CPacket::decode,
+                com.grenadeMod.compat.radar.SmallRadarHudSnapshotS2CPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.radar.RequestSmallRadarHudSnapshotC2SPacket.class,
+                com.grenadeMod.compat.radar.RequestSmallRadarHudSnapshotC2SPacket::encode,
+                com.grenadeMod.compat.radar.RequestSmallRadarHudSnapshotC2SPacket::decode,
+                com.grenadeMod.compat.radar.RequestSmallRadarHudSnapshotC2SPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.aws.MissileWarningHudSnapshotS2CPacket.class,
+                com.grenadeMod.compat.aws.MissileWarningHudSnapshotS2CPacket::encode,
+                com.grenadeMod.compat.aws.MissileWarningHudSnapshotS2CPacket::decode,
+                com.grenadeMod.compat.aws.MissileWarningHudSnapshotS2CPacket::handle);
+
+        INSTANCE.registerMessage(id++, com.grenadeMod.compat.aws.RequestMissileWarningHudSnapshotC2SPacket.class,
+                com.grenadeMod.compat.aws.RequestMissileWarningHudSnapshotC2SPacket::encode,
+                com.grenadeMod.compat.aws.RequestMissileWarningHudSnapshotC2SPacket::decode,
+                com.grenadeMod.compat.aws.RequestMissileWarningHudSnapshotC2SPacket::handle);
 
         RadarSlugFilterFeature.registerPacketsOnce();
         RadarTransponderFeature.registerPacketsOnce();
@@ -171,6 +298,79 @@ public static class Ks23AnimS2CPacket {
         ctx.get().enqueueWork(() -> {
             net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                     () -> () -> com.grenadeMod.client.ks23.Ks23ClientAnimHooks.onKs23Anim(msg.entityId, msg.animKey, msg.seq));
+        });
+        ctx.get().setPacketHandled(true);
+    }
+}
+
+public static class AsValAnimS2CPacket {
+    public final int entityId;
+    public final String animKey;
+    public final long seq;
+
+    public AsValAnimS2CPacket(int entityId, String animKey, long seq) {
+        this.entityId = entityId;
+        this.animKey = animKey == null ? "" : animKey;
+        this.seq = seq;
+    }
+
+    public static void encode(AsValAnimS2CPacket msg, FriendlyByteBuf buf) {
+        buf.writeInt(msg.entityId);
+        buf.writeUtf(msg.animKey);
+        buf.writeLong(msg.seq);
+    }
+
+    public static AsValAnimS2CPacket decode(FriendlyByteBuf buf) {
+        return new AsValAnimS2CPacket(buf.readInt(), buf.readUtf(32), buf.readLong());
+    }
+
+    public static void handle(AsValAnimS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> com.grenadeMod.client.asval.AsValClientAnimHooks.onAsValAnim(msg.entityId, msg.animKey, msg.seq));
+        });
+        ctx.get().setPacketHandled(true);
+    }
+}
+
+public static class AsValStateS2CPacket {
+    public final boolean loaded;
+    public final double ammo;
+    public final String type;
+    public final boolean action;
+
+    public AsValStateS2CPacket(boolean loaded, double ammo, String type, boolean action) {
+        this.loaded = loaded;
+        this.ammo = ammo;
+        this.type = type == null ? "" : type;
+        this.action = action;
+    }
+
+    public static void encode(AsValStateS2CPacket msg, FriendlyByteBuf buf) {
+        buf.writeBoolean(msg.loaded);
+        buf.writeDouble(msg.ammo);
+        buf.writeUtf(msg.type);
+        buf.writeBoolean(msg.action);
+    }
+
+    public static AsValStateS2CPacket decode(FriendlyByteBuf buf) {
+        return new AsValStateS2CPacket(buf.readBoolean(), buf.readDouble(), buf.readUtf(32), buf.readBoolean());
+    }
+
+    public static void handle(AsValStateS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
+        ctx.get().enqueueWork(() -> {
+            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> {
+                        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                        if (mc.player == null) return;
+                        ItemStack main = mc.player.getMainHandItem();
+                        if (!(main.getItem() instanceof AsValAnimatedItem)) return;
+                        CompoundTag tag = main.getOrCreateTag();
+                        tag.putBoolean(AsValAnimatedItem.NBT_LOADED, msg.loaded);
+                        tag.putDouble(AsValAnimatedItem.NBT_AMMO, Math.max(0.0D, msg.ammo));
+                        tag.putString(AsValAnimatedItem.NBT_TYPE, msg.type == null ? AsValAnimatedItem.WARIUM_TYPE_EMPTY : msg.type);
+                        tag.putBoolean(AsValAnimatedItem.NBT_ACTION, msg.action);
+                    });
         });
         ctx.get().setPacketHandled(true);
     }
@@ -267,6 +467,227 @@ public static class IglaReloadPacket {
                 player.getInventory().setChanged();
             });
             ctx.get().setPacketHandled(true);
+        }
+    }
+
+    public static class AsValAimTogglePacket {
+        private final boolean aiming;
+        private final long seq;
+
+        public AsValAimTogglePacket(boolean aiming, long seq) {
+            this.aiming = aiming;
+            this.seq = seq;
+        }
+
+        public static void encode(AsValAimTogglePacket msg, FriendlyByteBuf buffer) {
+            buffer.writeBoolean(msg.aiming);
+            buffer.writeLong(msg.seq);
+        }
+
+        public static AsValAimTogglePacket decode(FriendlyByteBuf buffer) {
+            return new AsValAimTogglePacket(buffer.readBoolean(), buffer.readLong());
+        }
+
+        public static void handle(AsValAimTogglePacket msg, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) return;
+
+                ItemStack mainHand = player.getMainHandItem();
+                if (!(mainHand.getItem() instanceof AsValAnimatedItem)) return;
+
+                long now = player.level().getGameTime();
+                if (AsValAnimatedItem.isBusy(mainHand, now)) {
+                    return;
+                }
+
+                var tag = mainHand.getOrCreateTag();
+                tag.putBoolean(AsValAnimatedItem.NBT_AIMING, msg.aiming);
+
+                String animKey = msg.aiming ? "ADS" : "UnADS";
+                AsValAnimatedItem.primeServerOneShot(tag, animKey, msg.seq, now);
+                sendAsValAnim(player, animKey, msg.seq);
+                player.getInventory().setChanged();
+            });
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+
+    public static class AsValReloadPacket {
+        public AsValReloadPacket() {
+        }
+
+        public static void encode(AsValReloadPacket msg, FriendlyByteBuf buffer) {
+        }
+
+        public static AsValReloadPacket decode(FriendlyByteBuf buffer) {
+            return new AsValReloadPacket();
+        }
+
+        public static void handle(AsValReloadPacket msg, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) return;
+
+                ItemStack mainHand = player.getMainHandItem();
+                if (!(mainHand.getItem() instanceof AsValAnimatedItem)) return;
+
+                long now = player.level().getGameTime();
+                if (AsValAnimatedItem.isBusy(mainHand, now)) {
+                    return;
+                }
+
+                ItemStack offHand = player.getOffhandItem();
+                AsValAnimatedItem.ReloadAction action = AsValAnimatedItem.determineReloadAction(mainHand, offHand);
+                if (action == AsValAnimatedItem.ReloadAction.NONE) {
+                    if (AsValAnimatedItem.isMediumMagazine(offHand) && !AsValAnimatedItem.isAcceptedMagazine(offHand)) {
+                        player.displayClientMessage(Component.literal("AS VAL only accepts empty magazines or magazines loaded with medium stealth bullets.").withStyle(ChatFormatting.RED), true);
+                    } else if (AsValAnimatedItem.gunHasMagazine(mainHand)) {
+                        player.displayClientMessage(Component.literal("AS VAL is already loaded.").withStyle(ChatFormatting.RED), true);
+                    } else {
+                        player.displayClientMessage(Component.literal("AS VAL has no magazine.").withStyle(ChatFormatting.RED), true);
+                    }
+                    return;
+                }
+
+                CompoundTag tag = mainHand.getOrCreateTag();
+                long seq = AsValAnimatedItem.nextAnimSeq(tag);
+                String animKey;
+                if (action == AsValAnimatedItem.ReloadAction.LOAD) {
+                    ItemStack storedMagazine = offHand.copy();
+                    storedMagazine.setCount(1);
+                    double ammo = AsValAnimatedItem.getMagazineAmmo(storedMagazine);
+                    String type = AsValAnimatedItem.getMagazineType(storedMagazine);
+                    AsValAnimatedItem.setGunMagazineData(mainHand, true, ammo, type);
+
+                    offHand.shrink(1);
+                    if (offHand.isEmpty()) {
+                        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                    }
+                    animKey = "reload";
+                } else {
+                    ItemStack returnedMagazine = AsValAnimatedItem.createMagazineFromGun(mainHand);
+                    AsValAnimatedItem.setGunMagazineData(mainHand, false, 0.0D, AsValAnimatedItem.WARIUM_TYPE_EMPTY);
+
+                    if (player.getOffhandItem().isEmpty()) {
+                        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, returnedMagazine.copy());
+                    } else if (!player.addItem(returnedMagazine.copy())) {
+                        player.drop(returnedMagazine, false);
+                    }
+                    animKey = "unload";
+                }
+
+                AsValAnimatedItem.primeServerOneShot(tag, animKey, seq, now);
+                sendAsValState(player, mainHand);
+                sendAsValAnim(player, animKey, seq);
+                player.getInventory().setChanged();
+                player.inventoryMenu.broadcastChanges();
+                player.containerMenu.broadcastChanges();
+            });
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    public static class AsValFirePacket {
+        public AsValFirePacket() {}
+
+        public static void encode(AsValFirePacket msg, FriendlyByteBuf buffer) {}
+
+        public static AsValFirePacket decode(FriendlyByteBuf buffer) {
+            return new AsValFirePacket();
+        }
+
+        public static void handle(AsValFirePacket msg, Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer player = ctx.get().getSender();
+                if (player == null) return;
+
+                ItemStack mainHand = player.getMainHandItem();
+                if (!(mainHand.getItem() instanceof AsValAnimatedItem)) return;
+
+                long now = player.level().getGameTime();
+                if (AsValAnimatedItem.isActionBusy(mainHand, now)) {
+                    return;
+                }
+
+                CompoundTag tag = mainHand.getOrCreateTag();
+                long nextFireTick = tag.getLong("AsValNextFireTick");
+                if (now < nextFireTick) {
+                    return;
+                }
+
+                if (!tag.getBoolean(AsValAnimatedItem.NBT_LOADED)) {
+                    long lastEmpty = tag.getLong("AsValLastEmptyMsgTick");
+                    if (now - lastEmpty >= 10L) {
+                        player.displayClientMessage(Component.literal("AS VAL is empty.").withStyle(ChatFormatting.RED), true);
+                        tag.putLong("AsValLastEmptyMsgTick", now);
+                    }
+                    sendAsValState(player, mainHand);
+                    return;
+                }
+
+                double ammoBefore = Math.max(0.0D, tag.getDouble(AsValAnimatedItem.NBT_AMMO));
+                if (ammoBefore <= 0.0D) {
+                    tag.putDouble(AsValAnimatedItem.NBT_AMMO, 0.0D);
+                    tag.putBoolean(AsValAnimatedItem.NBT_LOADED, true);
+                    tag.putString(AsValAnimatedItem.NBT_TYPE, AsValAnimatedItem.WARIUM_TYPE_EMPTY);
+                    tag.putBoolean(AsValAnimatedItem.NBT_ACTION, false);
+                    long lastEmpty = tag.getLong("AsValLastEmptyMsgTick");
+                    if (now - lastEmpty >= 10L) {
+                        player.displayClientMessage(Component.literal("AS VAL is empty.").withStyle(ChatFormatting.RED), true);
+                        tag.putLong("AsValLastEmptyMsgTick", now);
+                    }
+                    sendAsValState(player, mainHand);
+                    return;
+                }
+
+                boolean aiming = tag.getBoolean(AsValAnimatedItem.NBT_AIMING);
+                String animKey = aiming ? "ADS-Fire" : "hipfire";
+
+                player.getCapability(net.mcreator.crustychunks.network.CrustyChunksModVariables.PLAYER_VARIABLES_CAPABILITY, null).ifPresent(vars -> {
+                    vars.AimDownSights = aiming;
+                    vars.syncPlayerVariables(player);
+                });
+
+                tag.putBoolean(AsValAnimatedItem.NBT_ACTION, false);
+                net.mcreator.crustychunks.procedures.RifleFireScriptProcedure.execute(player.level(), player.getX(), player.getY(), player.getZ(), player, mainHand);
+
+                double ammoAfter = Math.max(0.0D, tag.getDouble(AsValAnimatedItem.NBT_AMMO));
+                if (ammoAfter >= ammoBefore) {
+                    return;
+                }
+
+                if (ammoAfter <= 0.0D) {
+                    tag.putDouble(AsValAnimatedItem.NBT_AMMO, 0.0D);
+                    tag.putBoolean(AsValAnimatedItem.NBT_LOADED, true);
+                    tag.putString(AsValAnimatedItem.NBT_TYPE, AsValAnimatedItem.WARIUM_TYPE_EMPTY);
+                    tag.putBoolean(AsValAnimatedItem.NBT_ACTION, false);
+                } else {
+                    tag.putBoolean(AsValAnimatedItem.NBT_ACTION, true);
+                }
+
+                tag.putLong("AsValNextFireTick", now + AsValAnimatedItem.durationTicksFor(animKey));
+
+                long seq = AsValAnimatedItem.nextAnimSeq(tag);
+                sendAsValAnim(player, animKey, seq);
+                giveAsValMediumCasing(player);
+                sendAsValState(player, mainHand);
+                player.getInventory().setChanged();
+                player.inventoryMenu.broadcastChanges();
+                player.containerMenu.broadcastChanges();
+            });
+            ctx.get().setPacketHandled(true);
+        }
+
+        private static void giveAsValMediumCasing(ServerPlayer player) {
+            var casingItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("crusty_chunks", "medium_casing"));
+            if (casingItem == null) return;
+
+            ItemStack casing = new ItemStack(casingItem);
+            if (!player.addItem(casing)) {
+                player.drop(casing, false);
+            }
         }
     }
 
@@ -433,18 +854,18 @@ public static class FlashbangVisualOnlyPacket {
 
         public static void handle(Ks23RecoilS2CPacket msg, Supplier<NetworkEvent.Context> ctxSup) {
             NetworkEvent.Context ctx = ctxSup.get();
-            ctx.enqueueWork(() -> {
-                // Client-only.
-                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                if (mc.player == null) return;
+            ctx.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> {
+                        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                        if (mc.player == null) return;
 
-                // Pitch: look up (negative is up in MC rotations)
-                mc.player.setXRot(mc.player.getXRot() - msg.pitchDeg);
+                        // Pitch: look up (negative is up in MC rotations)
+                        mc.player.setXRot(mc.player.getXRot() - msg.pitchDeg);
 
-                // Yaw: left/right
-                mc.player.setYRot(mc.player.getYRot() + msg.yawDeg);
-                mc.player.yRotO = mc.player.getYRot();
-            });
+                        // Yaw: left/right
+                        mc.player.setYRot(mc.player.getYRot() + msg.yawDeg);
+                        mc.player.yRotO = mc.player.getYRot();
+                    }));
             ctx.setPacketHandled(true);
         }
     }

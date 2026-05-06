@@ -35,8 +35,9 @@ public class RequestWeaponHudC2SPacket {
             ServerLevel level = sp.serverLevel();
             BlockPos control = BlockPos.of(msg.controlPos);
 
+            int radarTargets = WeaponHudService.readRadarTargetCount(level, control);
             List<String> lines = WeaponHudService.buildWeaponLines(level, control, msg.channel);
-            ModNetworking.sendToPlayer(sp, new WeaponHudS2CPacket(msg.channel, lines));
+            ModNetworking.sendToPlayer(sp, new WeaponHudS2CPacket(control, msg.channel, radarTargets, lines));
         });
         ctx.get().setPacketHandled(true);
     }

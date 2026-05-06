@@ -25,6 +25,14 @@ license="${mod_license}"
 
 
 [[dependencies.wariumtactics]]
+    modId="wariumapi"
+    mandatory=true
+    versionRange="[1.0.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+
+[[dependencies.wariumtactics]]
     modId="ritchiesprojectilelib"
     mandatory=true
     versionRange="[2.1.1,)"
@@ -38,12 +46,15 @@ license="${mod_license}"
     ordering="NONE"
     side="BOTH"
 
+
+
 [[dependencies.wariumtactics]]
-    modId="freecameraapi"
+    modId="valkyrien_warium"
     mandatory=true
-    versionRange="[2.1.1,)"
+    versionRange="[0,)"
     ordering="NONE"
-    side="CLIENT"
+    side="BOTH"
+
 
 [[mods]]
 modId="${mod_id}"

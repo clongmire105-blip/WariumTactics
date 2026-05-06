@@ -42,8 +42,8 @@ public abstract class RocketEntityGuidanceMixin {
     private static final double MAX_TURN_DEG_PER_TICK = 6.0; // ~120 deg/s
     private static final double STEER_SMOOTH = 0.35;         // 0..1 (post-turn blend)
 
-    // Optional: require control_shifter held to actively guide.
-    private static final ResourceLocation CONTROL_SHIFTER_ID = new ResourceLocation("valkyrien_warium", "control_shifter");
+    // Optional: require crusty_chunks:aimer held to actively guide.
+    private static final ResourceLocation AIMER_ID = new ResourceLocation("crusty_chunks", "aimer");
 
     // RocketEntity#tick is named m_8119_()V in the shipped Warium jar.
     @Inject(method = "m_8119_()V", at = @At("TAIL"), remap = false)
@@ -81,8 +81,8 @@ public abstract class RocketEntityGuidanceMixin {
         }
         if (controller == null) return;
 
-        // If the controller isn't holding the shifter, fly unguided.
-        if (!isHoldingControlShifter(controller)) return;
+        // If the controller isn't holding the aimer, fly unguided.
+        if (!isHoldingAimer(controller)) return;
 
         // Sanity: don't guide across huge distances.
         if (controller.distanceToSqr(self) > (256.0 * 256.0)) return;
@@ -120,12 +120,12 @@ public abstract class RocketEntityGuidanceMixin {
         applyVelocityAndRotation(self, newVel);
     }
 
-    private static boolean isHoldingControlShifter(ServerPlayer p) {
+    private static boolean isHoldingAimer(ServerPlayer p) {
         ItemStack a = p.getMainHandItem();
         ItemStack b = p.getOffhandItem();
         ResourceLocation ka = ForgeRegistries.ITEMS.getKey(a.getItem());
         ResourceLocation kb = ForgeRegistries.ITEMS.getKey(b.getItem());
-        return (ka != null && ka.equals(CONTROL_SHIFTER_ID)) || (kb != null && kb.equals(CONTROL_SHIFTER_ID));
+        return (ka != null && ka.equals(AIMER_ID)) || (kb != null && kb.equals(AIMER_ID));
     }
 
     // Rodrigues' rotation formula: rotate v around axis by theta.

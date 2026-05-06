@@ -165,6 +165,7 @@ public class CrustyChunksCompat {
 
     // Delayed grenade sound playback (matches queueServerWork(1))
     private static final List<PendingGrenadeSounds> PENDING_SOUNDS = new ArrayList<>();
+    private static final Map<ResourceLocation, Long> LAST_SOUND_FLUSH_TICK = new ConcurrentHashMap<>();
 
     private static final class PendingGrenadeSounds {
         final ResourceLocation dim;
@@ -175,6 +176,28 @@ public class CrustyChunksCompat {
             this.dim = dim;
             this.fireTick = fireTick;
             this.pos = pos;
+        }
+    }
+
+    private static final class EradicatorTargetState {
+        final boolean targeted;
+        final int eradicatorId;
+        final int healthBits;
+        final int maxHealthBits;
+
+        private EradicatorTargetState(boolean targeted, int eradicatorId, int healthBits, int maxHealthBits) {
+            this.targeted = targeted;
+            this.eradicatorId = eradicatorId;
+            this.healthBits = healthBits;
+            this.maxHealthBits = maxHealthBits;
+        }
+
+        static EradicatorTargetState none() {
+            return new EradicatorTargetState(false, -1, 0, 0);
+        }
+
+        static EradicatorTargetState of(net.minecraft.world.entity.Mob mob) {
+            return new EradicatorTargetState(true, mob.getId(), Float.floatToIntBits(mob.getHealth()), Float.floatToIntBits(mob.getMaxHealth()));
         }
     }
 
@@ -828,7 +851,7 @@ public class CrustyChunksCompat {
         if (event.player.level().isClientSide) return;
         if (!(event.player.level() instanceof ServerLevel sl)) return;
 
-        flushPendingGrenadeSounds(sl);
+        if (shouldFlushPendingGrenadeSounds(sl)) flushPendingGrenadeSounds(sl);
         updateEradicatorTargeting(sl, event.player);
 
         int ticksLeft = event.player.getPersistentData().getInt(PLAYER_PURGE_TICKS_TAG);
@@ -839,15 +862,18 @@ public class CrustyChunksCompat {
 
         int baseline = event.player.getPersistentData().getInt(PLAYER_XL_BASELINE_TAG);
 
-        int currentInv = countXlAmmoBoxesInInventory(event.player, mgBoxItem);
-        int currentDrops = countNearbyDroppedXlBoxes(sl, event.player, mgBoxItem, 4.0);
-        int currentTotal = currentInv + currentDrops;
+        boolean shouldRunPurgeSweep = ticksLeft == PURGE_WINDOW_TICKS || ticksLeft <= 2 || Math.floorMod((int) (sl.getGameTime() + event.player.getId()), 5) == 0;
+        if (shouldRunPurgeSweep) {
+            int currentInv = countXlAmmoBoxesInInventory(event.player, mgBoxItem);
+            int currentDrops = countNearbyDroppedXlBoxes(sl, event.player, mgBoxItem, 4.0);
+            int currentTotal = currentInv + currentDrops;
 
-        int toRemove = currentTotal - baseline;
-        if (toRemove > 0) {
-            toRemove = removeXlAmmoBoxesFromInventory(event.player, mgBoxItem, toRemove);
+            int toRemove = currentTotal - baseline;
             if (toRemove > 0) {
-                removeNearbyDroppedXlBoxes(sl, event.player, mgBoxItem, 4.0, toRemove);
+                toRemove = removeXlAmmoBoxesFromInventory(event.player, mgBoxItem, toRemove);
+                if (toRemove > 0) {
+                    removeNearbyDroppedXlBoxes(sl, event.player, mgBoxItem, 4.0, toRemove);
+                }
             }
         }
 
@@ -865,6 +891,13 @@ public class CrustyChunksCompat {
     private static void queueGrenadeLauncherSoundLayers(ServerLevel level, BlockPos pos) {
         long playAt = level.getGameTime() + 1;
         PENDING_SOUNDS.add(new PendingGrenadeSounds(level.dimension().location(), playAt, pos));
+    }
+
+    private static boolean shouldFlushPendingGrenadeSounds(ServerLevel level) {
+        ResourceLocation dim = level.dimension().location();
+        long now = level.getGameTime();
+        Long last = LAST_SOUND_FLUSH_TICK.put(dim, now);
+        return last == null || last != now;
     }
 
     private static void flushPendingGrenadeSounds(ServerLevel level) {
@@ -895,52 +928,73 @@ public class CrustyChunksCompat {
         level.playSound(null, pos, se, SoundSource.PLAYERS, volume, pitch);
     }
 
-    private static final Map<java.util.UUID, Integer> PLAYER_TARGETED_ERADICATOR_CACHE = new ConcurrentHashMap<>();
+    private static final Map<java.util.UUID, EradicatorTargetState> PLAYER_TARGETED_ERADICATOR_CACHE = new ConcurrentHashMap<>();
 
     private static void updateEradicatorTargeting(ServerLevel level, Player player) {
-        // Run check every 10 ticks to save performance
-        if (level.getGameTime() % 10 != 0) return;
+        if (Math.floorMod((int) (level.getGameTime() + player.getId()), 20) != 0) return;
 
-        boolean isTargeted = false;
-        int eradicatorId = -1;
-        float health = 0;
-        float maxHealth = 0;
+        net.minecraft.world.entity.EntityType<?> eradicatorType = ForgeRegistries.ENTITY_TYPES.getValue(ERADICATOR_ID);
+        if (eradicatorType == null) return;
 
-        // Eradicators are big and have long range, check 64 block radius
-        List<? extends Entity> entities = level.getEntities(null, player.getBoundingBox().inflate(64));
-        for (Entity e : entities) {
-            ResourceLocation typeId = ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-            if (typeId != null && typeId.equals(ERADICATOR_ID)) {
-                if (e instanceof net.minecraft.world.entity.Mob mob) {
-                    if (mob.getTarget() == player && mob.isAlive()) {
-                        isTargeted = true;
-                        eradicatorId = mob.getId();
-                        health = mob.getHealth();
-                        maxHealth = mob.getMaxHealth();
-                        break;
-                    }
-                }
-            }
+        EradicatorTargetState last = PLAYER_TARGETED_ERADICATOR_CACHE.get(player.getUUID());
+        EradicatorTargetState current = resolveEradicatorTargetState(level, player, eradicatorType, last);
+        if (sameEradicatorState(last, current)) return;
+
+        if (current.targeted) {
+            PLAYER_TARGETED_ERADICATOR_CACHE.put(player.getUUID(), current);
+        } else {
+            PLAYER_TARGETED_ERADICATOR_CACHE.remove(player.getUUID());
         }
 
-        Integer lastEradicatorId = PLAYER_TARGETED_ERADICATOR_CACHE.get(player.getUUID());
-        if (lastEradicatorId == null || lastEradicatorId != eradicatorId || isTargeted) {
-            if (eradicatorId != -1) {
-                PLAYER_TARGETED_ERADICATOR_CACHE.put(player.getUUID(), eradicatorId);
-            } else {
-                PLAYER_TARGETED_ERADICATOR_CACHE.remove(player.getUUID());
-            }
+        if (player instanceof ServerPlayer sp) {
+            ModNetworking.INSTANCE.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> sp),
+                    new ModNetworking.EradicatorTargetPacket(current.targeted, current.eradicatorId));
 
-            if (player instanceof ServerPlayer sp) {
+            if (current.targeted) {
                 ModNetworking.INSTANCE.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> sp),
-                        new ModNetworking.EradicatorTargetPacket(isTargeted, eradicatorId));
-                
-                if (isTargeted) {
-                    ModNetworking.INSTANCE.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> sp),
-                            new ModNetworking.EradicatorStatsPacket(eradicatorId, health, maxHealth));
-                }
+                        new ModNetworking.EradicatorStatsPacket(current.eradicatorId,
+                                Float.intBitsToFloat(current.healthBits),
+                                Float.intBitsToFloat(current.maxHealthBits)));
             }
         }
+    }
+
+    private static EradicatorTargetState resolveEradicatorTargetState(ServerLevel level, Player player,
+                                                                      net.minecraft.world.entity.EntityType<?> eradicatorType,
+                                                                      EradicatorTargetState cached) {
+        if (cached != null && cached.targeted) {
+            Entity existing = level.getEntity(cached.eradicatorId);
+            if (existing instanceof net.minecraft.world.entity.Mob mob
+                    && mob.isAlive()
+                    && mob.getType() == eradicatorType
+                    && mob.getTarget() == player
+                    && mob.distanceToSqr(player) <= 64.0D * 64.0D) {
+                return EradicatorTargetState.of(mob);
+            }
+        }
+
+        AABB box = player.getBoundingBox().inflate(64.0D);
+        net.minecraft.world.entity.Mob nearest = null;
+        double nearestDist = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.Mob mob : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box,
+                m -> m.isAlive() && m.getType() == eradicatorType && m.getTarget() == player)) {
+            double dist = mob.distanceToSqr(player);
+            if (dist < nearestDist) {
+                nearestDist = dist;
+                nearest = mob;
+            }
+        }
+
+        return nearest != null ? EradicatorTargetState.of(nearest) : EradicatorTargetState.none();
+    }
+
+    private static boolean sameEradicatorState(EradicatorTargetState a, EradicatorTargetState b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return a.targeted == b.targeted
+                && a.eradicatorId == b.eradicatorId
+                && a.healthBits == b.healthBits
+                && a.maxHealthBits == b.maxHealthBits;
     }
 
     // ---------------- Helpers: baseline purge arming ----------------

@@ -7,6 +7,9 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import com.grenadeMod.compat.rscamera.RsRemoteCameraEntity;
+
+import com.grenadeMod.compat.rscamera.RsCameraAnchorSeatEntity;
 public class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, grenadeMod.MODID);
 
@@ -45,7 +48,24 @@ public class ModEntities {
                     .updateInterval(10)
                     .build("gas_grenade_shell"));
 
-    public static void register(IEventBus eventBus) {
+    
+
+    public static final RegistryObject<EntityType<RsRemoteCameraEntity>> RS_REMOTE_CAMERA_ENTITY = ENTITIES.register("rs_remote_camera",
+            () -> EntityType.Builder.<RsRemoteCameraEntity>of(RsRemoteCameraEntity::new, MobCategory.MISC)
+                    .sized(0.1F, 0.1F)
+                    .clientTrackingRange(256)
+                    .updateInterval(1)
+                    .build("rs_remote_camera"));
+
+
+    public static final RegistryObject<EntityType<RsCameraAnchorSeatEntity>> RS_CAMERA_SEAT_ENTITY = ENTITIES.register("rs_camera_seat",
+            () -> EntityType.Builder.<RsCameraAnchorSeatEntity>of(RsCameraAnchorSeatEntity::new, MobCategory.MISC)
+                    .sized(0.01F, 0.01F)
+                    .clientTrackingRange(256)
+                    .updateInterval(1)
+                    .build("rs_camera_seat"));
+
+public static void register(IEventBus eventBus) {
         ENTITIES.register(eventBus);
     }
 }

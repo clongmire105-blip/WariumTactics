@@ -88,7 +88,8 @@ public class StrikeWarheadContent {
             super(BlockBehaviour.Properties.of()
                     .strength(1.0f, 5.0f)
                     .sound(SoundType.METAL)
-                    .noOcclusion());
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops());
 
             // Default: sitting on the floor, pointing north (same convention as other ordinance heads).
             this.registerDefaultState(this.stateDefinition.any()

@@ -19,7 +19,7 @@ public class ModBlocks {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, grenadeMod.MODID);
 
     public static final RegistryObject<Block> AIR_RAID_SIREN = BLOCKS.register("air_raid_siren",
-            () -> new SirenBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).sound(SoundType.METAL).strength(5.0f)));
+            () -> new SirenBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BLOCK).sound(SoundType.METAL).strength(5.0f).requiresCorrectToolForDrops()));
 
     public static final RegistryObject<Block> FLASHLIGHT_LIGHT = BLOCKS.register("flashlight_light",
             () -> new FlashlightLightBlock(BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.NONE)
@@ -50,10 +50,16 @@ public class ModBlocks {
                     .strength(2.0F, 6.0F)
                     .sound(SoundType.METAL)
                     .noOcclusion()
+                    .requiresCorrectToolForDrops()
             ));
 
     public static final RegistryObject<Item> RS_CAMERA_ITEM = ITEMS.register("rs_camera",
             () -> new BlockItem(RS_CAMERA.get(), new Item.Properties()));
+
+    public static final RegistryObject<BlockEntityType<com.grenadeMod.compat.rscamera.RsCameraBlockEntity>> RS_CAMERA_BE = BLOCK_ENTITIES.register(
+            "rs_camera",
+            () -> BlockEntityType.Builder.of(com.grenadeMod.compat.rscamera.RsCameraBlockEntity::new, RS_CAMERA.get()).build(null)
+    );
 
 
     // Drop Fuel Tank (external drop tank)
@@ -63,6 +69,7 @@ public class ModBlocks {
                     .sound(SoundType.METAL)
                     .strength(2.5F, 6.0F)
                     .noOcclusion()
+                    .requiresCorrectToolForDrops()
             ));
 
     public static final RegistryObject<Item> DROP_FUEL_TANK_ITEM = ITEMS.register("drop_fuel_tank",
@@ -72,6 +79,12 @@ public class ModBlocks {
             "drop_fuel_tank",
             () -> BlockEntityType.Builder.of(com.grenadeMod.compat.fuel.DropFuelTankBlockEntity::new, DROP_FUEL_TANK.get()).build(null)
     );
+
+    public static final RegistryObject<Block> TOP_ERA_2 = BLOCKS.register("top_era_2",
+            com.grenadeMod.compat.TopERA2Block::new);
+
+    public static final RegistryObject<Item> TOP_ERA_2_ITEM = ITEMS.register("top_era_2",
+            () -> new BlockItem(TOP_ERA_2.get(), new Item.Properties()));
 
 
     public static void register(IEventBus eventBus) {

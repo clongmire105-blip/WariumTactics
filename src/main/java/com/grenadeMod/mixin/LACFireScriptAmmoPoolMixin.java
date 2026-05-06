@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin;
 
 import com.grenadeMod.compat.AutocannonDrumAmmoPool;
+import com.grenadeMod.compat.SmallFlakAutocannonCompat;
 import net.mcreator.crustychunks.procedures.LACFireScriptProcedure;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,5 +18,13 @@ public class LACFireScriptAmmoPoolMixin {
     @Inject(method = "execute", at = @At("HEAD"), remap = false)
     private static void wariumtactics$consolidateDrums(LevelAccessor world, double x, double y, double z, BlockState blockstate, CallbackInfo ci) {
         AutocannonDrumAmmoPool.refillFeeder(world, x, y, z, 200);
+        if (world instanceof net.minecraft.world.level.Level level) {
+            SmallFlakAutocannonCompat.pushFireContext(level, net.minecraft.core.BlockPos.containing(x, y, z));
+        }
+    }
+
+    @Inject(method = "execute", at = @At("RETURN"), remap = false)
+    private static void wariumtactics$clearSmallFlakContext(LevelAccessor world, double x, double y, double z, BlockState blockstate, CallbackInfo ci) {
+        SmallFlakAutocannonCompat.popFireContext();
     }
 }

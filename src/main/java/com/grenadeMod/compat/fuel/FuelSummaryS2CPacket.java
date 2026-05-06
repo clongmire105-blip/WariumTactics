@@ -75,25 +75,26 @@ public class FuelSummaryS2CPacket {
     }
 
     public static void handle(FuelSummaryS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            FuelClientState.lastControlPos = BlockPos.of(msg.controlPosLong);
-            FuelClientState.lastSummary.clear();
+        ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> {
+                    FuelClientState.lastControlPos = BlockPos.of(msg.controlPosLong);
+                    FuelClientState.lastSummary.clear();
 
-            FuelClientState.externalFluidId = msg.externalFluidId;
-            FuelClientState.externalAmount = msg.externalAmount;
-            FuelClientState.externalCapacity = msg.externalCapacity;
+                    FuelClientState.externalFluidId = msg.externalFluidId;
+                    FuelClientState.externalAmount = msg.externalAmount;
+                    FuelClientState.externalCapacity = msg.externalCapacity;
 
-            if (msg.byFluid.isEmpty()) {
-                FuelClientState.lastSummary.put("Fuel", new long[]{0L, msg.totalCapacityAll});
-            } else {
-                FuelClientState.lastSummary.putAll(msg.byFluid);
-            }
+                    if (msg.byFluid.isEmpty()) {
+                        FuelClientState.lastSummary.put("Fuel", new long[]{0L, msg.totalCapacityAll});
+                    } else {
+                        FuelClientState.lastSummary.putAll(msg.byFluid);
+                    }
 
-            var mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.level != null) {
-                FuelClientState.lastUpdateGameTime = mc.level.getGameTime();
-            }
-        });
+                    var mc = net.minecraft.client.Minecraft.getInstance();
+                    if (mc.level != null) {
+                        FuelClientState.lastUpdateGameTime = mc.level.getGameTime();
+                    }
+                }));
         ctx.get().setPacketHandled(true);
     }
 }

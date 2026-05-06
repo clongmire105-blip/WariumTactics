@@ -1,8 +1,10 @@
 package com.grenadeMod.compat.fuel;
 
 import com.grenadeMod.grenadeMod;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
@@ -21,27 +23,25 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class FuelTankLinkHandler {
 
     private static final ResourceLocation LINKER_ID = new ResourceLocation("valkyrien_warium", "linker");
+    private static final ResourceLocation MULTI_LINKER_ID = new ResourceLocation("valkyrien_warium", "multi_linker_tool");
     private static final String KEY_SELECTED_X = "SelectedX";
     private static final String KEY_SELECTED_Y = "SelectedY";
     private static final String KEY_SELECTED_Z = "SelectedZ";
 
-    private static boolean isValkyrienWariumLinker(ItemStack stack) {
+    private static boolean isLinkerTool(ItemStack stack) {
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        return id != null && id.equals(LINKER_ID);
+        return id != null && (id.equals(LINKER_ID) || id.equals(MULTI_LINKER_ID));
     }
 
     private static boolean isCrustyChunksFuelTank(Level level, BlockPos pos, BlockEntity be) {
         if (be == null) return false;
 
-        // Must be a CrustyChunks block
         ResourceLocation blockId = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());
         if (blockId == null || !"crusty_chunks".equals(blockId.getNamespace())) return false;
 
-        // Must expose a fluid handler capability
         boolean hasFluid = be.getCapability(ForgeCapabilities.FLUID_HANDLER).isPresent();
         if (!hasFluid) return false;
 
-        // Keep it permissive: anything in crusty_chunks that looks like a fuel tank
         String path = blockId.getPath().toLowerCase();
         return path.contains("fuel") && path.contains("tank");
     }
@@ -53,7 +53,7 @@ public class FuelTankLinkHandler {
 
         Player player = event.getEntity();
         ItemStack held = player.getItemInHand(event.getHand());
-        if (!isValkyrienWariumLinker(held)) return;
+        if (!isLinkerTool(held)) return;
 
         CompoundTag tag = held.getTag();
         if (tag == null) return;
@@ -69,18 +69,30 @@ public class FuelTankLinkHandler {
                 tag.getDouble(KEY_SELECTED_Z)
         );
 
-        // Persist on the tank BE (mirrors WariumVS linking pattern)
         CompoundTag beTag = be.getPersistentData();
+        boolean alreadyLinked = false;
+        if (beTag.contains("ControlPos")) {
+            alreadyLinked = BlockPos.of(beTag.getLong("ControlPos")).equals(controlPos);
+        } else if (beTag.contains("ControlX") && beTag.contains("ControlY") && beTag.contains("ControlZ")) {
+            alreadyLinked = ((int) Math.floor(beTag.getDouble("ControlX")) == controlPos.getX())
+                    && ((int) Math.floor(beTag.getDouble("ControlY")) == controlPos.getY())
+                    && ((int) Math.floor(beTag.getDouble("ControlZ")) == controlPos.getZ());
+        }
+
         beTag.putDouble("ControlX", controlPos.getX());
         beTag.putDouble("ControlY", controlPos.getY());
         beTag.putDouble("ControlZ", controlPos.getZ());
         beTag.putLong("ControlPos", controlPos.asLong());
+        be.setChanged();
 
-        // Also persist in SavedData so we can query quickly later
         FuelTankLinkSavedData.get((ServerLevel) level).linkTank(controlPos, tankPos);
 
         BlockState state = level.getBlockState(tankPos);
         level.sendBlockUpdated(tankPos, state, state, 3);
+
+        if (!alreadyLinked) {
+            player.displayClientMessage(Component.literal("Linked Successfully!").withStyle(ChatFormatting.GOLD), true);
+        }
 
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);

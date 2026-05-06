@@ -30,6 +30,7 @@ public class WeaponTriggerBridge {
 
     private static final String KEY_CHANNEL = "Channel";
     private static final String KEY_WEAPON_CHANNEL = "WeaponChannel";
+    private static final int RECONCILE_SHARDS = 10;
 
     private static int clampChannel(int ch) {
         if (ch < 0) return 0;
@@ -62,17 +63,34 @@ public class WeaponTriggerBridge {
         Map<BlockPos, Map<Integer, Set<BlockPos>>> links = data.getLinksView();
         if (links.isEmpty()) return;
 
+        int shard = Math.floorMod((int) level.getGameTime(), RECONCILE_SHARDS);
         List<Relink> pendingRelinks = new ArrayList<>();
+        List<BlockPos[]> pendingUnlinks = new ArrayList<>();
 
         for (Map.Entry<BlockPos, Map<Integer, Set<BlockPos>>> controlEntry : links.entrySet()) {
             BlockPos controlPos = controlEntry.getKey();
+            if (Math.floorMod(controlPos.hashCode(), RECONCILE_SHARDS) != shard) continue;
+            if (!level.isLoaded(controlPos)) continue;
+            if (level.getBlockEntity(controlPos) == null) {
+                for (Set<BlockPos> weapons : controlEntry.getValue().values()) {
+                    for (BlockPos weaponPos : weapons) {
+                        pendingUnlinks.add(new BlockPos[]{controlPos, weaponPos});
+                    }
+                }
+                continue;
+            }
 
             for (Map.Entry<Integer, Set<BlockPos>> channelEntry : controlEntry.getValue().entrySet()) {
                 int mappedChannel = clampChannel(channelEntry.getKey());
 
                 for (BlockPos weaponPos : channelEntry.getValue()) {
+                    if (!level.isLoaded(weaponPos)) continue;
+
                     BlockEntity weaponBe = level.getBlockEntity(weaponPos);
-                    if (weaponBe == null) continue;
+                    if (weaponBe == null) {
+                        pendingUnlinks.add(new BlockPos[]{controlPos, weaponPos});
+                        continue;
+                    }
 
                     CompoundTag weaponTag = weaponBe.getPersistentData();
                     int configured = readConfiguredChannel(weaponTag, mappedChannel);
@@ -84,6 +102,11 @@ public class WeaponTriggerBridge {
             }
         }
 
+        if (!pendingUnlinks.isEmpty()) {
+            for (BlockPos[] unlink : pendingUnlinks) {
+                data.unlinkWeapon(unlink[0], unlink[1]);
+            }
+        }
         if (!pendingRelinks.isEmpty()) {
             for (Relink r : pendingRelinks) {
                 data.linkWeapon(r.controlPos, r.newChannel, r.weaponPos);

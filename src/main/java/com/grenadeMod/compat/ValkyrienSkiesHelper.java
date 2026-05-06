@@ -1,15 +1,20 @@
 package com.grenadeMod.compat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 
 import java.util.Iterator;
 
 import org.valkyrienskies.core.api.ships.Ship;
+import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 import org.valkyrienskies.core.internal.world.VsiShipWorld;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.entity.ShipMountedToData;
 
 /**
  * Valkyrien Skies compatibility helpers (as provided by the VS devs).
@@ -21,22 +26,17 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  */
 public class ValkyrienSkiesHelper {
 
-    // If you want one-time debug on dedicated server, launch with:
-    //   -Dwariumtactics.vsdebug=true
     @SuppressWarnings("unused")
     private static final boolean VS_DEBUG = Boolean.getBoolean("wariumtactics.vsdebug");
 
-    /** Used by RadarSlugFilterFeature and other ship detection logic. */
     public static Iterable<?> getLoadedShips(Level level) {
         VsiShipWorld shipWorld = VSGameUtilsKt.getShipObjectWorld(level);
         return shipWorld.getLoadedShips();
     }
 
-    /** Ship detection used by mines and other world features. */
     public static boolean isAnyShipWithin(Level level, BlockPos pos, double horizontalRadius, double verticalRadius) {
         if (level == null || pos == null) return false;
 
-        // World AABB centered at block center, expanded.
         AABB aabb = new AABB(
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                 pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5
@@ -47,12 +47,10 @@ public class ValkyrienSkiesHelper {
         return VSGameUtilsKt.getShipsIntersecting(level, aabb).iterator().hasNext();
     }
 
-    /** Backwards-compatible alias used by older code. */
     public static boolean isAnyShipAtPos(Level level, BlockPos pos) {
         return isAnyShipWithin(level, pos, 0.0, 0.0);
     }
 
-    /** Resolve the ship managing a world position, using VS utilities. */
     public static Ship tryResolveShipAtPos(Level level, BlockPos pos) {
         if (level == null || pos == null) return null;
 
@@ -76,7 +74,6 @@ public class ValkyrienSkiesHelper {
         return null;
     }
 
-    /** Resolve a numeric VS ship id, or null when unavailable. */
     public static Long tryResolveShipId(Level level, BlockPos pos) {
         Ship ship = tryResolveShipAtPos(level, pos);
         if (ship == null) return null;
@@ -88,14 +85,38 @@ public class ValkyrienSkiesHelper {
         return ship.getSlug();
     }
 
-    /** Backwards-compatible: some call sites pass Object. */
     public static String getShipName(Object ship) {
         if (ship instanceof Ship s) return getShipName(s);
         return ship == null ? "Unknown Ship" : String.valueOf(ship);
     }
 
+    public static ShipMountedToData getShipMountedToData(Entity entity, Float partialTick) {
+        if (entity == null) return null;
+        return VSGameUtilsKt.getShipMountedToData(entity, partialTick);
+    }
+
     public static Vec3 toWorldCoordinates(Level level, Vec3 shipyardPos) {
         if (level == null || shipyardPos == null) return shipyardPos;
         return VSGameUtilsKt.toWorldCoordinates(level, shipyardPos);
+    }
+
+    public static Vec3 toWorldCoordinates(Level level, BlockPos anchorPos, Vec3 maybeShipyardPos) {
+        if (level == null || anchorPos == null || maybeShipyardPos == null) return maybeShipyardPos;
+        Ship ship = tryResolveShipAtPos(level, anchorPos);
+        if (ship == null) return maybeShipyardPos;
+        return VSGameUtilsKt.toWorldCoordinates(level, maybeShipyardPos);
+    }
+
+    public static Vec3 toWorldDirection(Level level, BlockPos anchorPos, Vec3 localDirection) {
+        if (level == null || anchorPos == null || localDirection == null) return localDirection;
+        Ship ship = tryResolveShipAtPos(level, anchorPos);
+        if (ship == null) return localDirection;
+        ShipTransform tx = ship.getTransform();
+        if (tx == null) return localDirection;
+
+        Quaterniond q = new Quaterniond(tx.getShipToWorldRotation());
+        Vector3d vec = new Vector3d(localDirection.x, localDirection.y, localDirection.z);
+        q.transform(vec);
+        return new Vec3(vec.x, vec.y, vec.z);
     }
 }

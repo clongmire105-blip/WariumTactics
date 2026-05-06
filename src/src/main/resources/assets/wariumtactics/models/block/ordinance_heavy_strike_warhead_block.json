@@ -1,9 +1,0 @@
-{
-  "parent": "crusty_chunks:custom/ordinancewarhead",
-  "textures": {
-    "all": "crusty_chunks:block/solidsteel",
-    "particle": "wariumtactics:block/ordinancewarheadstrike",
-    "1": "wariumtactics:block/ordinancewarheadstrike"
-  },
-  "render_type": "solid"
-}

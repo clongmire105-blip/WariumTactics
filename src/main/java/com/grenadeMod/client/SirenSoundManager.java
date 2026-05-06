@@ -1,4 +1,6 @@
 package com.grenadeMod.client;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import com.grenadeMod.ModSounds;
 import com.grenadeMod.SirenBlockEntity;
@@ -11,6 +13,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+@OnlyIn(Dist.CLIENT)
 public final class SirenSoundManager {
 
     private SirenSoundManager() {}

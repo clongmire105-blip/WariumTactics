@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "crusty_chunks:fuel_tank" }
+  ],
+  "result": {
+    "item": "crusty_chunks:fuel_tank_module",
+    "count": 1
+  }
+}

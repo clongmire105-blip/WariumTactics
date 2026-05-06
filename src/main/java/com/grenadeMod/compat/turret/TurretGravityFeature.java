@@ -32,16 +32,15 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.mcreator.valkyrienwarium.ships.GravityInducedShips;
 
-import java.lang.reflect.Method;
 import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
  * Right-click WariumVS rotator shaft blocks with a config tool to open a GUI that edits per-ship gravity.
  *
- * IMPORTANT: This class must compile even when WariumVS isn't a compile dependency.
- * Therefore, we use reflection to call WariumVS ship gravity helpers.
+ * WariumVS is a hard build-time dependency in this project, so we use the direct API.
  */
 public final class TurretGravityFeature {
 
@@ -221,7 +220,7 @@ public final class TurretGravityFeature {
     }
 
     // ------------------------------------------------------------
-    // WariumVS gravity (reflection)
+    // WariumVS gravity (direct API)
     // ------------------------------------------------------------
 
     /**
@@ -230,15 +229,10 @@ public final class TurretGravityFeature {
      */
     private static double getShipGravity(Level level, BlockPos pos) {
         try {
-            // net.mcreator.valkyrienwarium.ships.GravityInducedShips.get(LevelAccessor, BlockPos)
-            Class<?> gis = Class.forName("net.mcreator.valkyrienwarium.ships.GravityInducedShips");
-            Method get = gis.getMethod("get", net.minecraft.world.level.LevelAccessor.class, BlockPos.class);
-            Object inst = get.invoke(null, level, pos);
+            GravityInducedShips inst = GravityInducedShips.get(level, pos);
             if (inst == null) return 1.0;
-            Method getGravity = inst.getClass().getMethod("getGravity");
-            Object g = getGravity.invoke(inst);
-            if (g instanceof Number n) return n.doubleValue();
-            return 1.0;
+            Number g = inst.getGravity();
+            return g != null ? g.doubleValue() : 1.0;
         } catch (Throwable t) {
             return 1.0;
         }
@@ -253,13 +247,9 @@ public final class TurretGravityFeature {
             if (Double.isNaN(g) || Double.isInfinite(g)) g = 1.0;
             g = Math.max(0.0, Math.min(2.0, g));
 
-            Class<?> gis = Class.forName("net.mcreator.valkyrienwarium.ships.GravityInducedShips");
-            Method get = gis.getMethod("get", net.minecraft.world.level.LevelAccessor.class, BlockPos.class);
-            Object inst = get.invoke(null, level, pos);
+            GravityInducedShips inst = GravityInducedShips.get(level, pos);
             if (inst == null) return;
-
-            Method setGravity = inst.getClass().getMethod("setGravity", Number.class);
-            setGravity.invoke(inst, g);
+            inst.setGravity(Double.valueOf(g));
         } catch (Throwable ignored) {
         }
     }

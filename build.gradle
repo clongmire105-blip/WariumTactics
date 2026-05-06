@@ -112,7 +112,7 @@ minecraft {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 repositories {
-    maven { url = "https://repo.spongepowered.org/repository/maven-public/" }  // <-- ADD THIS
+    maven { url = "https://repo.spongepowered.org/repository/maven-public/" }
     mavenCentral()
     maven { url = "https://api.modrinth.com/maven" }
     maven { url = "https://maven.valkyrienskies.org" }
@@ -120,13 +120,14 @@ repositories {
 }
 
 
+def wariumApiCandidates = fileTree(dir: "libs", include: ["warium-api-*.jar"]).files.sort { a, b -> a.name <=> b.name }
+def wariumApiJar = wariumApiCandidates ? wariumApiCandidates.last() : file("libs/warium-api-1.0.0.jar")
+
 dependencies {
-    // Required for RS Camera system (compile-time dependency)
-    implementation fg.deobf(files("libs/freecameraapi-forge-1.20.1-2.1.1.jar"))
     // Core Forge/Minecraft userdev
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // --- Warium ecosystem & physics stack (via Modrinth) ---
+    // Warium ecosystem & physics stack (kept on Maven for stable dev/userdev resolution)
     implementation "maven.modrinth:warium:1.2.7"
     implementation "maven.modrinth:valkyrien-warium:0.3.1"
 
@@ -152,24 +153,21 @@ dependencies {
     implementation "org.joml:joml:1.10.4"
     implementation "org.joml:joml-primitives:1.10.0"
 
-    implementation "thedarkcolour:kotlinforforge:4.11.0"
-    implementation "maven.modrinth:kotlin-for-forge:4.12.0"
+    implementation "thedarkcolour:kotlinforforge:4.12.0"
 
 
     // Mixin (used only for targeted integration with Warium internals)
     compileOnly "org.spongepowered:mixin:0.8.5"
     annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
 
-    // Warium API (shipped in /libs in this project)
-    compileOnly files('libs/warium-api-1.0.0.jar')
+    // Local jars used directly by this project.
+    // Warium API is a hard dependency for mine-cluster integration; use the newest warium-api-*.jar found in /libs.
+    implementation fg.deobf(files(wariumApiJar))
     // GeckoLib (local jar in /libs)
     implementation fg.deobf(files('libs/geckolib-forge-1.20.1-4.8.3.jar'))
     // RPL (Ritchie's Projectile Library) - local jar in /libs
     implementation fg.deobf(files('libs/ritchiesprojectilelib-2.1.1-mc.1.20.1-forge.jar'))
-
-
 }
-
 
     // JEI example kept here for reference:
     // compileOnly fg.deobf("mezz.jei:jei-${mc_version}-common-api:${jei_version}")
@@ -183,6 +181,15 @@ dependencies {
 // When "copyIdeResources" is enabled, this will also run before the game launches in IDE environments.
 // See https://docs.gradle.org/current/dsl/org.gradle.language.jvm.tasks.ProcessResources.html
 tasks.named('processResources', ProcessResources).configure {
+    // IMPORTANT:
+    // Do NOT ship overrides for vanilla post-processing shaders.
+    // Several mods (including Steam 'n' Rails / Tallyho) rely on the vanilla NTSC/scan_pincushion chains,
+    // and overriding assets under assets/minecraft/shaders/** will replace vanilla behavior and can make
+    // those effects appear to "do nothing".
+    //
+    // This also keeps dev runs consistent when copyIdeResources=true.
+    exclude('assets/minecraft/shaders/**')
+
     var replaceProperties = [
             minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
             forge_version: forge_version, forge_version_range: forge_version_range,
