@@ -1,5 +1,11 @@
 package com.grenadeMod.mixin;
 
+import com.grenadeMod.compat.rscamera.RsCameraAimLinkSavedData;
+import com.grenadeMod.compat.rscamera.RsCameraAimState;
+import com.grenadeMod.compat.rscamera.RsCameraBlockEntity;
+import com.grenadeMod.compat.rscamera.RsCameraViewState;
+import com.grenadeMod.compat.rscamera.RsCameraWeaponAimBridge;
+import net.minecraft.core.BlockPos;
 import net.mcreator.crustychunks.entity.RocketEntity;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -81,8 +87,10 @@ public abstract class RocketEntityGuidanceMixin {
         }
         if (controller == null) return;
 
-        // If the controller isn't holding the aimer, fly unguided.
-        if (!isHoldingAimer(controller)) return;
+        boolean cameraLaserGuidance = isCameraLaserGuidanceActiveForRocket(self, level, controller);
+
+        // If the controller isn't holding the aimer, only continue when RS camera laser guidance is active.
+        if (!cameraLaserGuidance && !isHoldingAimer(controller)) return;
 
         // Sanity: don't guide across huge distances.
         if (controller.distanceToSqr(self) > (256.0 * 256.0)) return;
@@ -91,7 +99,9 @@ public abstract class RocketEntityGuidanceMixin {
         double speed = v.length();
         if (speed < 0.05) return;
 
-        Vec3 desiredDir = controller.getLookAngle();
+        Vec3 desiredDir = cameraLaserGuidance
+                ? getRsCameraLookDirection(level, controller)
+                : controller.getLookAngle();
         if (desiredDir.lengthSqr() < 1.0e-6) return;
         desiredDir = desiredDir.normalize();
 
@@ -126,6 +136,53 @@ public abstract class RocketEntityGuidanceMixin {
         ResourceLocation ka = ForgeRegistries.ITEMS.getKey(a.getItem());
         ResourceLocation kb = ForgeRegistries.ITEMS.getKey(b.getItem());
         return (ka != null && ka.equals(AIMER_ID)) || (kb != null && kb.equals(AIMER_ID));
+    }
+
+    private static boolean isCameraLaserGuidanceActiveForRocket(RocketEntity rocket, Level level, ServerPlayer controller) {
+        if (rocket == null || level == null || controller == null) return false;
+        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) return false;
+
+        RsCameraViewState.Entry viewing = RsCameraViewState.get(controller);
+        if (viewing == null) return false;
+        if (!viewing.cameraDim().equals(serverLevel.dimension())) return false;
+
+        BlockPos launcherPos = readLauncherPos(rocket);
+        if (launcherPos == null) return false;
+
+        BlockPos linkedCameraPos;
+        try {
+            linkedCameraPos = RsCameraAimLinkSavedData.get(serverLevel).getCameraForWeapon(launcherPos);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        if (linkedCameraPos == null || !linkedCameraPos.equals(viewing.cameraPos())) return false;
+
+        if (!(serverLevel.getBlockEntity(linkedCameraPos) instanceof RsCameraBlockEntity camBe)) return false;
+        return camBe.hasRemoteWeaponsComputerUpgrade() && camBe.hasLaserDesignatorUpgrade();
+    }
+
+    private static BlockPos readLauncherPos(RocketEntity rocket) {
+        try {
+            var tag = rocket.getPersistentData();
+            if (!tag.contains("LX") || !tag.contains("LY") || !tag.contains("LZ")) return null;
+            return BlockPos.containing(tag.getDouble("LX"), tag.getDouble("LY"), tag.getDouble("LZ"));
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Vec3 getRsCameraLookDirection(net.minecraft.server.level.ServerLevel level, ServerPlayer controller) {
+        RsCameraViewState.Entry viewing = RsCameraViewState.get(controller);
+        if (viewing == null) return controller.getLookAngle();
+
+        float yawOff = RsCameraAimState.getYaw(controller.getUUID());
+        float pitchOff = RsCameraAimState.getPitch(controller.getUUID());
+
+        try {
+            return RsCameraWeaponAimBridge.computeLookWorldFromCamera(level, viewing.cameraPos(), yawOff, pitchOff);
+        } catch (Throwable ignored) {
+            return controller.getLookAngle();
+        }
     }
 
     // Rodrigues' rotation formula: rotate v around axis by theta.

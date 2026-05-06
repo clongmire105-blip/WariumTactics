@@ -49,7 +49,11 @@ public class RsCameraWeaponAimBridge {
     private static final double STRIKE_SPEAR_LASER_RANGE = 600.0;
     private static final ResourceLocation STRIKE_SPEAR_HARDPOINT_ID = new ResourceLocation("crusty_chunks", "strike_spear_missile_hardpoint");
     private static final ResourceLocation SPEAR_POD_ID = new ResourceLocation("crusty_chunks", "large_rocket_pod");
+    private static final ResourceLocation ORDINANCE_CORE_ID = new ResourceLocation("crusty_chunks", "ordinance_core");
     private static final ResourceLocation STRIKE_SPEAR_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "strike_spear_projectile");
+    private static final ResourceLocation WARIUM_STRIKE_SPEAR_PROJECTILE_ID = new ResourceLocation("warium", "strike_spear_projectile");
+    private static final ResourceLocation CRUSTY_ROCKET_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "rocket");
+    private static final ResourceLocation WARIUM_ROCKET_PROJECTILE_ID = new ResourceLocation("warium", "rocket");
 
     private record Basis(Vec3 forward, Vec3 right, Vec3 up) {}
 
@@ -143,8 +147,8 @@ public class RsCameraWeaponAimBridge {
                 // Strike Spear guidance is stored on the projectile itself, not just the launcher.
                 // For camera-linked strike launchers, populate any freshly spawned nearby Strike Spear
                 // projectile from the current camera view without replacing the normal Warium fire procedure.
-                if (isStrikeSpearLauncher(id) && cameraBe.hasLaserDesignatorUpgrade()) {
-                    writeStrikeSpearGuidanceToNearbyProjectiles(level, cameraPos, weaponPos, facing, lookWorld);
+                if (cameraBe.hasLaserDesignatorUpgrade() && isLaserGuidedWeapon(id)) {
+                    writeLaserGuidanceToNearbyProjectiles(level, cameraPos, weaponPos, facing, lookWorld, id);
                 }
 
                 be.setChanged();
@@ -155,6 +159,13 @@ public class RsCameraWeaponAimBridge {
         } finally {
             RsCameraWeaponAimWriteGuard.exit(prev);
         }
+    }
+
+    public static Vec3 computeLookWorldFromCamera(ServerLevel level, BlockPos cameraPos, float yawOffsetDeg, float pitchOffsetDeg) {
+        if (level == null || cameraPos == null) return new Vec3(0.0, 0.0, 1.0);
+        Direction cameraFacing = extractCameraFacing(level.getBlockState(cameraPos));
+        Basis cameraBasis = makeBasis(level, cameraPos, cameraFacing);
+        return computeLookWorld(cameraBasis, yawOffsetDeg, pitchOffsetDeg);
     }
 
     @SubscribeEvent
@@ -259,7 +270,11 @@ public class RsCameraWeaponAimBridge {
         return STRIKE_SPEAR_HARDPOINT_ID.equals(id) || SPEAR_POD_ID.equals(id);
     }
 
-    private static void writeStrikeSpearGuidanceToNearbyProjectiles(ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing, Vec3 lookWorld) {
+    private static boolean isLaserGuidedWeapon(ResourceLocation id) {
+        return isStrikeSpearLauncher(id) || ORDINANCE_CORE_ID.equals(id);
+    }
+
+    private static void writeLaserGuidanceToNearbyProjectiles(ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing, Vec3 lookWorld, ResourceLocation weaponId) {
         if (level == null || cameraPos == null || weaponPos == null || facing == null || lookWorld == null) return;
 
         Vec3 startWorld = resolveCameraViewOrigin(level, cameraPos);
@@ -268,7 +283,7 @@ public class RsCameraWeaponAimBridge {
         Vec3 muzzle = resolveLauncherMuzzleWorld(level, weaponPos, facing);
 
         AABB box = new AABB(muzzle, muzzle).inflate(3.5D);
-        for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e != null && isStrikeSpearProjectile(e))) {
+        for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e != null && isLaserGuidedProjectile(e, weaponId))) {
             try {
                 var tag = entity.getPersistentData();
                 tag.putDouble("LaserStartX", startWorld.x);
@@ -287,10 +302,25 @@ public class RsCameraWeaponAimBridge {
     private static boolean isStrikeSpearProjectile(Entity entity) {
         try {
             ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-            return STRIKE_SPEAR_PROJECTILE_ID.equals(id);
+            return STRIKE_SPEAR_PROJECTILE_ID.equals(id) || WARIUM_STRIKE_SPEAR_PROJECTILE_ID.equals(id);
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    private static boolean isOrdinanceRocketProjectile(Entity entity) {
+        try {
+            ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
+            return CRUSTY_ROCKET_PROJECTILE_ID.equals(id) || WARIUM_ROCKET_PROJECTILE_ID.equals(id);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isLaserGuidedProjectile(Entity entity, ResourceLocation weaponId) {
+        if (isStrikeSpearLauncher(weaponId)) return isStrikeSpearProjectile(entity);
+        if (ORDINANCE_CORE_ID.equals(weaponId)) return isOrdinanceRocketProjectile(entity);
+        return false;
     }
 
     private static Vec3 resolveLauncherMuzzleWorld(ServerLevel level, BlockPos weaponPos, Direction facing) {
