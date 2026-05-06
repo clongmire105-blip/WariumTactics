@@ -1,0 +1,57 @@
+{
+  "variants": {
+    "face=floor,facing=north": {
+      "model": "wariumtactics:block/cluster_of_mines"
+    },
+    "face=floor,facing=east": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "y": 90
+    },
+    "face=floor,facing=south": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "y": 180
+    },
+    "face=floor,facing=west": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "y": 270
+    },
+    "face=wall,facing=north": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 90
+    },
+    "face=wall,facing=east": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 90,
+      "y": 90
+    },
+    "face=wall,facing=south": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 90,
+      "y": 180
+    },
+    "face=wall,facing=west": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 90,
+      "y": 270
+    },
+    "face=ceiling,facing=north": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 180,
+      "y": 180
+    },
+    "face=ceiling,facing=east": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 180,
+      "y": 270
+    },
+    "face=ceiling,facing=south": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 180
+    },
+    "face=ceiling,facing=west": {
+      "model": "wariumtactics:block/cluster_of_mines",
+      "x": 180,
+      "y": 90
+    }
+  }
+}

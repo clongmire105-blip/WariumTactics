@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "wariumtactics:block/hydra_rocket_pod"
+    },
+    "facing=east": {
+      "model": "wariumtactics:block/hydra_rocket_pod",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "wariumtactics:block/hydra_rocket_pod",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "wariumtactics:block/hydra_rocket_pod",
+      "y": 270
+    }
+  }
+}

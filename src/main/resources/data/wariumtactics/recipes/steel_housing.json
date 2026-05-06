@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SDS",
+    "DKD",
+    "SDS"
+  ],
+  "key": {
+    "S": {
+      "item": "crusty_chunks:steelplate"
+    },
+    "K": {
+      "item": "minecraft:glass_pane"
+    },
+    "D": {
+      "item": "crusty_chunks:steel_ingot"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:steel_housing",
+    "count": 1
+  }
+}

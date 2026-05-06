@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "wariumtactics:air_raid_siren",
+    "wariumtactics:rs_camera",
+    "wariumtactics:drop_fuel_tank",
+    "wariumtactics:heavy_land_mine",
+    "wariumtactics:hydra_rocket_pod",
+    "wariumtactics:hydra_rocket_chamber",
+    "wariumtactics:ordinance_heavy_strike_warhead_block",
+    "wariumtactics:ordinance_mine_cluster_warhead_block",
+    "wariumtactics:cluster_of_mines",
+    "wariumtactics:redstone_timer"
+  ]
+}

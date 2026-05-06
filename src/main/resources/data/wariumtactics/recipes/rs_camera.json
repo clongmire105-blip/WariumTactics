@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CGD",
+    "ASB",
+    "CGD"
+  ],
+  "key": {
+    "G": {
+      "item": "crusty_chunks:precision_component"
+    },
+    "A": {
+      "item": "minecraft:glass_pane"
+    },
+    "S": {
+      "item": "minecraft:spyglass"
+    },
+    "C": {
+      "tag": "crusty_chunks:aluminumplate"
+    },
+    "D": {
+      "item": "crusty_chunks:tech_component"
+    },
+    "B": {
+      "item": "crusty_chunks:radar_component"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:rs_camera",
+    "count": 1
+  }
+}

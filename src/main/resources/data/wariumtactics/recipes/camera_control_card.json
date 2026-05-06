@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GRG",
+    "PAP",
+    "DPD"
+  ],
+  "key": {
+    "G": {
+      "item": "crusty_chunks:tech_component"
+    },
+    "R": {
+      "item": "crusty_chunks:radar_component"
+    },
+    "P": {
+      "tag": "crusty_chunks:aluminumplate"
+    },
+    "A": {
+      "item": "minecraft:lever"
+    },
+    "D": {
+      "item": "crusty_chunks:precision_component"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:camera_control_card",
+    "count": 1
+  }
+}

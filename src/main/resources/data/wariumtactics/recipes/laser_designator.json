@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IGR",
+    "GSG",
+    "RGR"
+  ],
+  "key": {
+    "R": {
+      "item": "crusty_chunks:advanced_alloy_component"
+    },
+    "G": {
+      "item": "crusty_chunks:tech_component"
+    },
+    "S": {
+      "item": "valkyrien_warium:laser_designator"
+    },
+    "I": {
+      "item": "minecraft:amethyst_shard"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:laser_designator",
+    "count": 1
+  }
+}

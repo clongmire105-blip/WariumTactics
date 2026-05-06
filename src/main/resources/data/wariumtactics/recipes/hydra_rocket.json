@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "PSP",
+    "PBP"
+  ],
+  "key": {
+    "E": {
+      "item": "crusty_chunks:volatile_dust"
+    },
+    "P": {
+      "tag": "crusty_chunks:aluminumplate"
+    },
+    "S": {
+      "tag": "crusty_chunks:steeltube"
+    },
+    "B": {
+      "item": "crusty_chunks:propellent"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:hydra_rocket",
+    "count": 1
+  }
+}

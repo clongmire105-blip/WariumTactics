@@ -1,0 +1,27 @@
+{
+  "targets": [
+    "swap"
+  ],
+  "passes": [
+    {
+      "name": "wariumtactics:rs_camera_tv",
+      "intarget": "minecraft:main",
+      "outtarget": "swap",
+      "uniforms": [
+        { "name": "distortion",        "values": [ 0.12 ] },
+        { "name": "scanlineStrength",  "values": [ 0.65 ] },
+        { "name": "noiseStrength",     "values": [ 0.25 ] },
+        { "name": "chromaAberration",  "values": [ 0.003 ] },
+        { "name": "vignetteStrength",  "values": [ 0.45 ] },
+        { "name": "brightness",        "values": [ 1.00 ] },
+        { "name": "contrast",          "values": [ 1.05 ] },
+        { "name": "rollStrength",      "values": [ 0.005 ] }
+      ]
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}

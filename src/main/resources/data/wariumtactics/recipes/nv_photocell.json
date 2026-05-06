@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RGT",
+    "IIS",
+    "RGF"
+  ],
+  "key": {
+    "R": {
+      "item": "crusty_chunks:advanced_alloy_component"
+    },
+    "G": {
+      "item": "crusty_chunks:tech_component"
+    },
+    "S": {
+      "item": "wariumtactics:zoom_lens_upgrade"
+    },
+    "I": {
+      "item": "crusty_chunks:ir_component"
+    },
+    "F": {
+      "item": "crusty_chunks:power_cell"
+    },
+    "T": {
+      "item": "crusty_chunks:radar_component"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:nv_photocell",
+    "count": 1
+  }
+}
+

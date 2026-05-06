@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RGR",
+    "ISI",
+    "RGR"
+  ],
+  "key": {
+    "R": {
+      "item": "crusty_chunks:advanced_alloy_component"
+    },
+    "G": {
+      "item": "crusty_chunks:tech_component"
+    },
+    "S": {
+      "item": "valkyrien_warium:flight_hud_block"
+    },
+    "I": {
+      "item": "crusty_chunks:radar_component"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:remote_weapons_computer",
+    "count": 1
+  }
+}

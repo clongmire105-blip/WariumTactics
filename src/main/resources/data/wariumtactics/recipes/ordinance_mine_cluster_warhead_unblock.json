@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "wariumtactics:ordinance_mine_cluster_warhead_block"
+    }
+  ],
+  "result": {
+    "item": "wariumtactics:ordinance_mine_cluster_warhead",
+    "count": 1
+  }
+}

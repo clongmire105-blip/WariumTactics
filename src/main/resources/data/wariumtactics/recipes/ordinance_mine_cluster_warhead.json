@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "aba",
+    "c c"
+  ],
+  "key": {
+    "a": {
+      "item": "crusty_chunks:bent_component"
+    },
+    "b": {
+      "item": "wariumtactics:cluster_of_mines"
+    },
+    "c": {
+      "item": "crusty_chunks:steelplate"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:ordinance_mine_cluster_warhead",
+    "count": 1
+  }
+}

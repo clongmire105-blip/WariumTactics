@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "crusty_chunks:block/steel_block",
+    "up": "crusty_chunks:block/steel_block",
+    "north": "wariumtactics:block/hydra_rocket_pod_rear",
+    "east": "crusty_chunks:block/steel_block",
+    "south": "wariumtactics:block/hydra_rocket_pod_rear",
+    "west": "crusty_chunks:block/steel_block",
+    "particle": "crusty_chunks:block/steel_block"
+  },
+  "render_type": "solid"
+}

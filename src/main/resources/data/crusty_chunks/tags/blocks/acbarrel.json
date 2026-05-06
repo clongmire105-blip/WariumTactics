@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "crusty_chunks:medium_petrol_engine",
+    "crusty_chunks:small_petrol_engine",
+    "crusty_chunks:medium_diesel_engine",
+    "crusty_chunks:small_diesel_engine",
+    "valkyrien_warium:propeller"
+  ]
+}

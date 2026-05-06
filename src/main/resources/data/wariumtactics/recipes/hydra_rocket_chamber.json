@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "SCS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "tag": "crusty_chunks:steeltube"
+    },
+    "C": {
+      "item": "crusty_chunks:rocket_pod_chamber"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:hydra_rocket_chamber",
+    "count": 1
+  }
+}

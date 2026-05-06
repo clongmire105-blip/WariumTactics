@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "wariumtactics:blocks/top_era_2",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "crusty_chunks:era_tile",
+          "functions": [
+            {
+              "count": 2,
+              "function": "minecraft:set_count"
+            },
+            {
+              "function": "minecraft:explosion_decay"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
