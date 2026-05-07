@@ -12,7 +12,6 @@
     "SmallShellHitProcedureMixin",
     "RocketEntityGuidanceMixin",
     "StrikeSpearProjectileGuidanceMixin",
-    "StrikeSpearFlightProcedureOverrideMixin",
     "RocketEntityHeavyImpactMixin",
     "SmallRocketFlightProcedureHeavyStrikeMixin",
     "StrikeSpearHeavyImpactMixin",

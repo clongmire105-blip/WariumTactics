@@ -22,7 +22,8 @@ import java.util.UUID;
 
 @Mixin(value = StrikeSpearProjectileEntity.class, remap = false)
 public abstract class StrikeSpearProjectileGuidanceMixin {
-    private static final double MAX_TURN_DEG_PER_TICK = 30.0;
+    private static final double MAX_TURN_DEG_PER_TICK = 5.5;
+    private static final double STEER_SMOOTH = 0.4;
 
     @Inject(method = "m_8119_()V", at = @At("TAIL"), remap = false)
     private void wariumtactics$cameraGuideStrikeSpear(CallbackInfo ci) {
@@ -51,12 +52,12 @@ public abstract class StrikeSpearProjectileGuidanceMixin {
         Vec3 axis = curDir.cross(desiredDir);
         Vec3 turnedDir;
         if (axis.lengthSqr() < 1.0e-8) {
-            turnedDir = desiredDir;
+            turnedDir = curDir.lerp(desiredDir, STEER_SMOOTH).normalize();
         } else {
             turnedDir = rodriguesRotate(curDir, axis.normalize(), step).normalize();
         }
 
-        Vec3 newVel = turnedDir.scale(speed);
+        Vec3 newVel = v.lerp(turnedDir.scale(speed), STEER_SMOOTH);
         self.setDeltaMovement(newVel);
         self.hasImpulse = true;
 
