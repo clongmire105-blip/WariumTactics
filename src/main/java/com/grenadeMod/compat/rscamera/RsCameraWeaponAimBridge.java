@@ -148,7 +148,7 @@ public class RsCameraWeaponAimBridge {
                 // For camera-linked strike launchers, populate any freshly spawned nearby Strike Spear
                 // projectile from the current camera view without replacing the normal Warium fire procedure.
                 if (cameraBe.hasLaserDesignatorUpgrade() && isLaserGuidedWeapon(id)) {
-                    writeLaserGuidanceToNearbyProjectiles(level, cameraPos, weaponPos, facing, lookWorld, id);
+                    writeLaserGuidanceToLauncherAndNearbyProjectiles(level, cameraPos, weaponPos, facing, lookWorld, id);
                 }
 
                 be.setChanged();
@@ -274,29 +274,46 @@ public class RsCameraWeaponAimBridge {
         return isStrikeSpearLauncher(id) || ORDINANCE_CORE_ID.equals(id);
     }
 
-    private static void writeLaserGuidanceToNearbyProjectiles(ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing, Vec3 lookWorld, ResourceLocation weaponId) {
+    private static void writeLaserGuidanceToLauncherAndNearbyProjectiles(ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing, Vec3 lookWorld, ResourceLocation weaponId) {
         if (level == null || cameraPos == null || weaponPos == null || facing == null || lookWorld == null) return;
 
         Vec3 startWorld = resolveCameraViewOrigin(level, cameraPos);
         Vec3 dirWorld = normalizeOr(lookWorld, new Vec3(0.0, 0.0, 1.0));
         Vec3 endWorld = startWorld.add(dirWorld.scale(STRIKE_SPEAR_LASER_RANGE));
-        Vec3 muzzle = resolveLauncherMuzzleWorld(level, weaponPos, facing);
 
+        // Warium's stock StrikeSpearFlightProcedure does NOT read LaserStart*/LaserEnd* from the projectile.
+        // It reads LX/LY/LZ from the projectile, then reads LaserStart*/LaserEnd* from that launcher/core block entity.
+        // Keep the launcher/core BE continuously populated while the RS camera is driving this weapon.
+        try {
+            BlockEntity launcherBe = level.getBlockEntity(weaponPos);
+            if (launcherBe != null) {
+                writeLaserGuidanceTag(launcherBe.getPersistentData(), startWorld, endWorld, weaponPos);
+                launcherBe.setChanged();
+                BlockState launcherState = level.getBlockState(weaponPos);
+                level.sendBlockUpdated(weaponPos, launcherState, launcherState, 3);
+            }
+        } catch (Throwable ignored) {}
+
+        Vec3 muzzle = resolveLauncherMuzzleWorld(level, weaponPos, facing);
         AABB box = new AABB(muzzle, muzzle).inflate(3.5D);
         for (Entity entity : level.getEntitiesOfClass(Entity.class, box, e -> e != null && isLaserGuidedProjectile(e, weaponId))) {
             try {
-                var tag = entity.getPersistentData();
-                tag.putDouble("LaserStartX", startWorld.x);
-                tag.putDouble("LaserStartY", startWorld.y);
-                tag.putDouble("LaserStartZ", startWorld.z);
-                tag.putDouble("LaserEndX", endWorld.x);
-                tag.putDouble("LaserEndY", endWorld.y);
-                tag.putDouble("LaserEndZ", endWorld.z);
-                tag.putDouble("LX", weaponPos.getX());
-                tag.putDouble("LY", weaponPos.getY());
-                tag.putDouble("LZ", weaponPos.getZ());
+                writeLaserGuidanceTag(entity.getPersistentData(), startWorld, endWorld, weaponPos);
             } catch (Throwable ignored) {}
         }
+    }
+
+    private static void writeLaserGuidanceTag(net.minecraft.nbt.CompoundTag tag, Vec3 startWorld, Vec3 endWorld, BlockPos weaponPos) {
+        if (tag == null || startWorld == null || endWorld == null || weaponPos == null) return;
+        tag.putDouble("LaserStartX", startWorld.x);
+        tag.putDouble("LaserStartY", startWorld.y);
+        tag.putDouble("LaserStartZ", startWorld.z);
+        tag.putDouble("LaserEndX", endWorld.x);
+        tag.putDouble("LaserEndY", endWorld.y);
+        tag.putDouble("LaserEndZ", endWorld.z);
+        tag.putDouble("LX", weaponPos.getX());
+        tag.putDouble("LY", weaponPos.getY());
+        tag.putDouble("LZ", weaponPos.getZ());
     }
 
     private static boolean isStrikeSpearProjectile(Entity entity) {

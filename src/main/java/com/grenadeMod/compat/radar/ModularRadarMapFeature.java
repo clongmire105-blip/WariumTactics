@@ -53,10 +53,14 @@ public final class ModularRadarMapFeature {
         if (be == null) return;
 
         boolean nowEnabled = !ModularRadarSnapshotBuilder.isNoseRadarHudEnabled(be.getPersistentData());
-        ModularRadarSnapshotBuilder.setNoseRadarHudEnabled(be, nowEnabled);
+        BlockPos controlPos = ModularRadarSnapshotBuilder.setNoseRadarHudEnabled(level, pos, nowEnabled);
 
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
+
+        if (!nowEnabled && player instanceof ServerPlayer serverPlayer && controlPos != null) {
+            ModNetworking.sendToPlayer(serverPlayer, new SmallRadarHudSnapshotS2CPacket(controlPos, ModularRadarSnapshot.empty(controlPos)));
+        }
 
         player.displayClientMessage(
                 Component.literal(nowEnabled ? "NOSE RADAR HUD: ON" : "NOSE RADAR HUD: OFF"),

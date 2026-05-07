@@ -5,6 +5,9 @@ import com.grenadeMod.compat.MineClusterLaunchContextHolder;
 import com.grenadeMod.compat.MineClusterSupport;
 import com.grenadeMod.compat.MineClusterWarheadContent;
 import com.grenadeMod.compat.StrikeWarheadContent;
+import com.grenadeMod.compat.rscamera.RsCameraAimLinkSavedData;
+import com.grenadeMod.compat.rscamera.RsCameraBlockEntity;
+import com.grenadeMod.compat.rscamera.RsCameraViewState;
 import net.mcreator.crustychunks.entity.ClusterBombProjectileEntity;
 import net.mcreator.crustychunks.entity.ClusterRocketEntity;
 import net.mcreator.crustychunks.entity.RocketEntity;
@@ -36,6 +39,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.Map;
+import java.util.UUID;
 
 @Mixin(value = OrdinanceCorePowerProcedure.class, remap = false)
 public abstract class OrdinanceCorePowerProcedureMixin {
@@ -110,12 +116,12 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         Vec3 dirVec = new Vec3(launchDir.getStepX(), launchDir.getStepY(), launchDir.getStepZ()).normalize();
         Vec3 spawn = computeWariumLikeSpawn(level, corePos, launchDir);
         RocketEntity rocket = new RocketEntity(CrustyChunksModEntities.ROCKET.get(), spawn.x, spawn.y, spawn.z, level);
-        ServerPlayer controller = null;
+        ServerPlayer controller = findViewingCameraController(level, corePos);
         double best = Double.MAX_VALUE;
 
         for (ServerPlayer p : level.players()) {
             double d2 = p.distanceToSqr(spawn.x, spawn.y, spawn.z);
-            if (d2 <= (96.0 * 96.0) && isHoldingAimer(p) && d2 < best) {
+            if (controller == null && d2 <= (96.0 * 96.0) && isHoldingAimer(p) && d2 < best) {
                 best = d2;
                 controller = p;
             }
@@ -136,6 +142,11 @@ public abstract class OrdinanceCorePowerProcedureMixin {
 
         rocket.getPersistentData().putBoolean(NBT_FLAG, true);
         rocket.getPersistentData().putBoolean(NBT_GUIDED, true);
+        // The RS-camera rocket guidance path uses LX/LY/LZ to prove this rocket came from a camera-linked core.
+        // Without these keys, RocketEntityGuidanceMixin falls back to the player's held aimer/look vector.
+        rocket.getPersistentData().putDouble("LX", corePos.getX());
+        rocket.getPersistentData().putDouble("LY", corePos.getY());
+        rocket.getPersistentData().putDouble("LZ", corePos.getZ());
         rocket.shoot(dirVec.x, dirVec.y, dirVec.z, INITIAL_SHOOT_SPEED, 0.0f);
         rocket.setNoGravity(true);
         rocket.hasImpulse = true;
@@ -176,6 +187,27 @@ public abstract class OrdinanceCorePowerProcedureMixin {
     @Inject(method = "execute", at = @At("RETURN"), remap = false)
     private static void wariumtactics$clearMineClusterContext(LevelAccessor world, double x, double y, double z, BlockState state, CallbackInfo ci) {
         MineClusterLaunchContextHolder.clear();
+    }
+
+    private static ServerPlayer findViewingCameraController(ServerLevel level, BlockPos weaponPos) {
+        if (level == null || weaponPos == null) return null;
+        try {
+            BlockPos cameraPos = RsCameraAimLinkSavedData.get(level).getCameraForWeapon(weaponPos);
+            if (cameraPos == null) return null;
+
+            if (!(level.getBlockEntity(cameraPos) instanceof RsCameraBlockEntity camBe)) return null;
+            if (!camBe.hasRemoteWeaponsComputerUpgrade() || !camBe.hasLaserDesignatorUpgrade()) return null;
+
+            for (Map.Entry<UUID, RsCameraViewState.Entry> entry : RsCameraViewState.getViewingEntries()) {
+                RsCameraViewState.Entry view = entry.getValue();
+                if (view == null) continue;
+                if (!view.cameraDim().equals(level.dimension())) continue;
+                if (!view.cameraPos().equals(cameraPos)) continue;
+                return level.getServer().getPlayerList().getPlayer(entry.getKey());
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static void playHeavyLaunch(ServerLevel level, BlockPos pos) {

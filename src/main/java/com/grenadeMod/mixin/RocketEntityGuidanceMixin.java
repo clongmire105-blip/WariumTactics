@@ -8,6 +8,7 @@ import com.grenadeMod.compat.rscamera.RsCameraWeaponAimBridge;
 import net.minecraft.core.BlockPos;
 import net.mcreator.crustychunks.entity.RocketEntity;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -57,6 +58,7 @@ public abstract class RocketEntityGuidanceMixin {
         RocketEntity self = (RocketEntity) (Object) this;
         Level level = self.level();
         if (level.isClientSide) return;
+        if (!(level instanceof ServerLevel serverLevel)) return;
 
         if (!self.getPersistentData().getBoolean(NBT_GUIDED)) return;
 
@@ -92,15 +94,16 @@ public abstract class RocketEntityGuidanceMixin {
         // If the controller isn't holding the aimer, only continue when RS camera laser guidance is active.
         if (!cameraLaserGuidance && !isHoldingAimer(controller)) return;
 
-        // Sanity: don't guide across huge distances.
-        if (controller.distanceToSqr(self) > (256.0 * 256.0)) return;
+        // Sanity for hand-guided rockets. Camera-guided rockets may be steered from a remote seat/camera setup,
+        // so player-to-rocket distance is not a valid cutoff once the RS camera link has been verified.
+        if (!cameraLaserGuidance && controller.distanceToSqr(self) > (256.0 * 256.0)) return;
 
         Vec3 v = self.getDeltaMovement();
         double speed = v.length();
         if (speed < 0.05) return;
 
         Vec3 desiredDir = cameraLaserGuidance
-                ? getRsCameraLookDirection(level, controller)
+                ? getRsCameraLookDirection(serverLevel, controller)
                 : controller.getLookAngle();
         if (desiredDir.lengthSqr() < 1.0e-6) return;
         desiredDir = desiredDir.normalize();
@@ -171,7 +174,7 @@ public abstract class RocketEntityGuidanceMixin {
         }
     }
 
-    private static Vec3 getRsCameraLookDirection(net.minecraft.server.level.ServerLevel level, ServerPlayer controller) {
+    private static Vec3 getRsCameraLookDirection(ServerLevel level, ServerPlayer controller) {
         RsCameraViewState.Entry viewing = RsCameraViewState.get(controller);
         if (viewing == null) return controller.getLookAngle();
 

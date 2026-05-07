@@ -35,6 +35,16 @@ public final class ModularRadarSnapshotBuilder {
     public static final double SMALL_RADAR_RANGE = 2000.0D;
 
     private static final Map<String, CachedRadarPos> SMALL_RADAR_BY_CONTROL = new ConcurrentHashMap<>();
+
+    /**
+     * Runtime control-node kill switch for the NOSE RADAR HUD.
+     *
+     * On VS ships, the small radar block entity can be ticked in shipyard coordinates while the
+     * player interaction/toggle path may occur through the mounted ship interaction path. Keeping
+     * an explicit control-node keyed disabled state prevents the radar tick cache from immediately
+     * resurrecting the HUD after the player has switched the radar display off.
+     */
+    private static final Map<String, Boolean> NOSE_RADAR_HUD_DISABLED_BY_CONTROL = new ConcurrentHashMap<>();
     private static final long SMALL_RADAR_CACHE_TTL_TICKS = 100L;
 
     /**
@@ -80,6 +90,45 @@ public final class ModularRadarSnapshotBuilder {
         if (radarBe == null) return;
         radarBe.getPersistentData().putBoolean(NBT_NOSE_RADAR_HUD_ENABLED, enabled);
         radarBe.setChanged();
+    }
+
+    /**
+     * Sets the NOSE RADAR HUD toggle and mirrors it into a control-node cache.
+     * Returns the linked control node, if the radar has one.
+     */
+    public static BlockPos setNoseRadarHudEnabled(ServerLevel level, BlockPos radarPos, boolean enabled) {
+        if (level == null || radarPos == null || !level.isLoaded(radarPos)) return null;
+        BlockEntity radarBe = level.getBlockEntity(radarPos);
+        if (radarBe == null) return null;
+
+        CompoundTag radarTag = radarBe.getPersistentData();
+        radarTag.putBoolean(NBT_NOSE_RADAR_HUD_ENABLED, enabled);
+        // Compatibility keys for older test builds. Keep them in sync so no stale false/true key wins.
+        radarTag.putBoolean("NoseRadarHudEnabled", enabled);
+        radarTag.putBoolean("SmallRadarHudEnabled", enabled);
+        radarTag.putBoolean("RadarHudEnabled", enabled);
+        radarBe.setChanged();
+
+        BlockPos controlPos = readControlPos(radarTag);
+        if (controlPos != null) {
+            setNoseRadarHudEnabledForControl(level, controlPos, enabled);
+        }
+        return controlPos;
+    }
+
+    public static void setNoseRadarHudEnabledForControl(ServerLevel level, BlockPos controlPos, boolean enabled) {
+        if (level == null || controlPos == null) return;
+        String key = cacheKey(level, controlPos);
+        if (enabled) {
+            NOSE_RADAR_HUD_DISABLED_BY_CONTROL.remove(key);
+        } else {
+            NOSE_RADAR_HUD_DISABLED_BY_CONTROL.put(key, Boolean.TRUE);
+            SMALL_RADAR_BY_CONTROL.remove(key);
+        }
+    }
+
+    private static boolean isNoseRadarHudDisabledForControl(ServerLevel level, BlockPos controlPos) {
+        return level != null && controlPos != null && Boolean.TRUE.equals(NOSE_RADAR_HUD_DISABLED_BY_CONTROL.get(cacheKey(level, controlPos)));
     }
 
     public static ModularRadarSnapshot build(ServerLevel level, BlockPos radarPos) {
@@ -148,7 +197,7 @@ public final class ModularRadarSnapshotBuilder {
         if (controlPos == null) return;
 
         String key = cacheKey(level, controlPos);
-        if (!isNoseRadarHudEnabled(radarTag)) {
+        if (!isNoseRadarHudEnabled(radarTag) || isNoseRadarHudDisabledForControl(level, controlPos)) {
             SMALL_RADAR_BY_CONTROL.remove(key);
             return;
         }
@@ -162,6 +211,10 @@ public final class ModularRadarSnapshotBuilder {
 
     public static ModularRadarSnapshot buildSmallRadarForControl(ServerLevel level, BlockPos controlPos, int selectedSlot, Entity viewer) {
         if (level == null || controlPos == null) {
+            return ModularRadarSnapshot.empty(controlPos);
+        }
+
+        if (isNoseRadarHudDisabledForControl(level, controlPos)) {
             return ModularRadarSnapshot.empty(controlPos);
         }
 
@@ -219,6 +272,9 @@ public final class ModularRadarSnapshotBuilder {
         }
         if (expectedControlPos != null && !expectedControlPos.equals(controlPos)) {
             return ModularRadarSnapshot.empty(radarPos);
+        }
+        if (isNoseRadarHudDisabledForControl(level, controlPos)) {
+            return ModularRadarSnapshot.empty(controlPos);
         }
 
         Vec3 radarWorld = worldPosForRadar(level, radarPos);
