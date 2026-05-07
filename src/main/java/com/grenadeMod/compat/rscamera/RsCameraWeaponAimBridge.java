@@ -51,7 +51,9 @@ public class RsCameraWeaponAimBridge {
     private static final ResourceLocation SPEAR_POD_ID = new ResourceLocation("crusty_chunks", "large_rocket_pod");
     private static final ResourceLocation ORDINANCE_CORE_ID = new ResourceLocation("crusty_chunks", "ordinance_core");
     private static final ResourceLocation STRIKE_SPEAR_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "strike_spear_projectile");
+    private static final ResourceLocation STRIKE_SPEAR_MISSILE_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "strike_spear_missile_projectile");
     private static final ResourceLocation WARIUM_STRIKE_SPEAR_PROJECTILE_ID = new ResourceLocation("warium", "strike_spear_projectile");
+    private static final ResourceLocation WARIUM_STRIKE_SPEAR_MISSILE_PROJECTILE_ID = new ResourceLocation("warium", "strike_spear_missile_projectile");
     private static final ResourceLocation CRUSTY_ROCKET_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "rocket");
     private static final ResourceLocation WARIUM_ROCKET_PROJECTILE_ID = new ResourceLocation("warium", "rocket");
 
@@ -319,7 +321,10 @@ public class RsCameraWeaponAimBridge {
     private static boolean isStrikeSpearProjectile(Entity entity) {
         try {
             ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-            return STRIKE_SPEAR_PROJECTILE_ID.equals(id) || WARIUM_STRIKE_SPEAR_PROJECTILE_ID.equals(id);
+            return STRIKE_SPEAR_PROJECTILE_ID.equals(id)
+                    || STRIKE_SPEAR_MISSILE_PROJECTILE_ID.equals(id)
+                    || WARIUM_STRIKE_SPEAR_PROJECTILE_ID.equals(id)
+                    || WARIUM_STRIKE_SPEAR_MISSILE_PROJECTILE_ID.equals(id);
         } catch (Throwable ignored) {
             return false;
         }
