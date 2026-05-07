@@ -11,6 +11,7 @@
     "RACFireScriptAmmoPoolMixin",
     "SmallShellHitProcedureMixin",
     "RocketEntityGuidanceMixin",
+    "StrikeSpearProjectileGuidanceMixin",
     "RocketEntityHeavyImpactMixin",
     "SmallRocketFlightProcedureHeavyStrikeMixin",
     "StrikeSpearHeavyImpactMixin",
