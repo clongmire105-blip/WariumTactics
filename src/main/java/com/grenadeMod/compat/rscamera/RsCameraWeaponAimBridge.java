@@ -48,10 +48,15 @@ public class RsCameraWeaponAimBridge {
     private static final double EPS = 1.0e-7;
     private static final double STRIKE_SPEAR_LASER_RANGE = 600.0;
     private static final ResourceLocation STRIKE_SPEAR_HARDPOINT_ID = new ResourceLocation("crusty_chunks", "strike_spear_missile_hardpoint");
+    private static final ResourceLocation VS_WARIUM_STRIKE_SPEAR_HARDPOINT_ID = new ResourceLocation("valkyrien_warium", "strike_spear_missile_hardpoint");
     private static final ResourceLocation SPEAR_POD_ID = new ResourceLocation("crusty_chunks", "large_rocket_pod");
+    private static final ResourceLocation VS_WARIUM_SPEAR_POD_ID = new ResourceLocation("valkyrien_warium", "large_rocket_pod");
     private static final ResourceLocation ORDINANCE_CORE_ID = new ResourceLocation("crusty_chunks", "ordinance_core");
+    private static final ResourceLocation VS_WARIUM_ORDINANCE_CORE_ID = new ResourceLocation("valkyrien_warium", "ordinance_core");
     private static final ResourceLocation STRIKE_SPEAR_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "strike_spear_projectile");
+    private static final ResourceLocation STRIKE_SPEAR_MISSILE_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "strike_spear_missile_projectile");
     private static final ResourceLocation WARIUM_STRIKE_SPEAR_PROJECTILE_ID = new ResourceLocation("warium", "strike_spear_projectile");
+    private static final ResourceLocation WARIUM_STRIKE_SPEAR_MISSILE_PROJECTILE_ID = new ResourceLocation("warium", "strike_spear_missile_projectile");
     private static final ResourceLocation CRUSTY_ROCKET_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "rocket");
     private static final ResourceLocation WARIUM_ROCKET_PROJECTILE_ID = new ResourceLocation("warium", "rocket");
 
@@ -267,11 +272,14 @@ public class RsCameraWeaponAimBridge {
     }
 
     private static boolean isStrikeSpearLauncher(ResourceLocation id) {
-        return STRIKE_SPEAR_HARDPOINT_ID.equals(id) || SPEAR_POD_ID.equals(id);
+        return STRIKE_SPEAR_HARDPOINT_ID.equals(id)
+                || VS_WARIUM_STRIKE_SPEAR_HARDPOINT_ID.equals(id)
+                || SPEAR_POD_ID.equals(id)
+                || VS_WARIUM_SPEAR_POD_ID.equals(id);
     }
 
     private static boolean isLaserGuidedWeapon(ResourceLocation id) {
-        return isStrikeSpearLauncher(id) || ORDINANCE_CORE_ID.equals(id);
+        return isStrikeSpearLauncher(id) || ORDINANCE_CORE_ID.equals(id) || VS_WARIUM_ORDINANCE_CORE_ID.equals(id);
     }
 
     private static void writeLaserGuidanceToLauncherAndNearbyProjectiles(ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing, Vec3 lookWorld, ResourceLocation weaponId) {
@@ -319,7 +327,10 @@ public class RsCameraWeaponAimBridge {
     private static boolean isStrikeSpearProjectile(Entity entity) {
         try {
             ResourceLocation id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
-            return STRIKE_SPEAR_PROJECTILE_ID.equals(id) || WARIUM_STRIKE_SPEAR_PROJECTILE_ID.equals(id);
+            return STRIKE_SPEAR_PROJECTILE_ID.equals(id)
+                    || STRIKE_SPEAR_MISSILE_PROJECTILE_ID.equals(id)
+                    || WARIUM_STRIKE_SPEAR_PROJECTILE_ID.equals(id)
+                    || WARIUM_STRIKE_SPEAR_MISSILE_PROJECTILE_ID.equals(id);
         } catch (Throwable ignored) {
             return false;
         }
@@ -336,7 +347,7 @@ public class RsCameraWeaponAimBridge {
 
     private static boolean isLaserGuidedProjectile(Entity entity, ResourceLocation weaponId) {
         if (isStrikeSpearLauncher(weaponId)) return isStrikeSpearProjectile(entity);
-        if (ORDINANCE_CORE_ID.equals(weaponId)) return isOrdinanceRocketProjectile(entity);
+        if (ORDINANCE_CORE_ID.equals(weaponId) || VS_WARIUM_ORDINANCE_CORE_ID.equals(weaponId)) return isOrdinanceRocketProjectile(entity);
         return false;
     }
 
