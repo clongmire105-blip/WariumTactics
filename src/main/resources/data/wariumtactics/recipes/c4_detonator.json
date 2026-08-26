@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IRI",
+    "RCR",
+    "ITI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "C": { "item": "crusty_chunks:tech_component" },
+    "T": { "item": "minecraft:tripwire_hook" }
+  },
+  "result": { "item": "wariumtactics:c4_detonator", "count": 1 }
+}

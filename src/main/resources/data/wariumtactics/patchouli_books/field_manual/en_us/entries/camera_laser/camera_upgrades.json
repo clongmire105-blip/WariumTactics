@@ -1,0 +1,32 @@
+{
+  "name": "Camera Upgrades",
+  "icon": "wariumtactics:zoom_lens_upgrade",
+  "category": "wariumtactics:camera_laser",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:zoom_lens_upgrade",
+      "title": "Zoom Lens",
+      "text": "The Zoom Lens gives the RS camera a magnified sight picture. Use the camera zoom keybind to toggle or cycle zoom behavior."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:nv_photocell",
+      "title": "NV Photocell",
+      "text": "The NV Photocell enables night-vision style camera viewing. Toggle the camera green TV/night view with the configured keybind."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:laser_designator",
+      "title": "Laser Upgrade",
+      "text": "The Laser Designator upgrade lets an RS camera designate targets or points for compatible laser-guided ordnance. It uses the same camera designation HUD and cooldown rules as the camera system."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:remote_weapons_computer",
+      "title": "Remote Weapons",
+      "text": "The Remote Weapons Computer bridges camera aim into linked weapons where supported. It is intended for turreted or remote weapon stations that should follow the camera sight line."
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.laserdesignator.SoflamHudClient;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.ItemInHandRenderer;
@@ -37,7 +39,7 @@ public abstract class RsCameraHideMainHandMixin {
                               MultiBufferSource buffer,
                               int packedLight,
                               CallbackInfo ci) {
-        if (RsCameraClientState.isViewing()) {
+        if (RsCameraClientState.isViewing() || TvMissileClientState.isViewing() || SoflamHudClient.isScoping()) {
             ci.cancel();
         }
     }

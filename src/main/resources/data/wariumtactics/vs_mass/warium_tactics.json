@@ -1,0 +1,587 @@
+[
+    {
+        "block":  "wariumtactics:air_raid_siren",
+        "mass":  250.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:rs_camera",
+        "mass":  250.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:flashlight_light",
+        "mass":  1.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:smoking_light",
+        "mass":  1.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:c4",
+        "mass":  25.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:claymore",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:hydra_rocket_pod",
+        "mass":  500.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:hydra_rocket_chamber",
+        "mass":  400.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:cluster_of_mines",
+        "mass":  600.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:redstone_timer",
+        "mass":  25.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:ordinance_heavy_strike_warhead_block",
+        "mass":  500.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:ordinance_mine_cluster_warhead_block",
+        "mass":  800.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:tv_ordinance_nose_warhead_block",
+        "mass":  300.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:double_autocannon_barrel_slab",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:double_autocannon_slab_wing",
+        "mass":  75.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:vertical_double_autocannon_barrel_slab",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:vertical_double_autocannon_slab_wing",
+        "mass":  75.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:autocannon_drum_slab",
+        "mass":  100.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:aluminum_autocannon_barrel_slab",
+        "mass":  25.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:aluminum_double_autocannon_barrel_slab",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:vertical_aluminum_double_autocannon_barrel_slab",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_steel",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_yellow",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_brown",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_white",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_red",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_black",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_cyan",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_blue",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_orange",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_gray",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_lime",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_light_gray",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_light_blue",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_pink",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_magenta",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:offset_era_purple",
+        "mass":  700.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:black_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:brown_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:cyan_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:gray_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:green_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_gray_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:lime_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:magenta_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:orange_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:pink_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:purple_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:red_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:white_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:yellow_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:blue_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_blue_encased_rotorshaft",
+        "mass":  75,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:black_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:black_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:black_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:blue_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:blue_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:blue_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:brown_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:brown_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:brown_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:cyan_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:cyan_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:cyan_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:gray_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:gray_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:gray_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:green_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:green_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:green_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_blue_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_blue_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_blue_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_gray_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_gray_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_gray_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:lime_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:lime_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:lime_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:magenta_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:magenta_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:magenta_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:orange_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:orange_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:orange_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:pink_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:pink_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:pink_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:purple_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:purple_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:purple_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:red_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:red_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:red_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:white_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:white_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:white_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:yellow_vertical_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:yellow_horizontal_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:yellow_slab_stabilizer",
+        "mass":  25,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:black_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:blue_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:brown_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:cyan_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:gray_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:green_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_blue_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:light_gray_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:lime_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:magenta_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:orange_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:pink_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:purple_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:red_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:white_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    },
+    {
+        "block":  "wariumtactics:yellow_countermeasure_dispenser",
+        "mass":  50.0,
+        "priority":  101
+    }
+]

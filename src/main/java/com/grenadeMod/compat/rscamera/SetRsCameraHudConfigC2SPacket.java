@@ -1,5 +1,6 @@
 package com.grenadeMod.compat.rscamera;
 
+import com.grenadeMod.compat.laserdesignator.LaserFrequency;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -26,21 +27,26 @@ public class SetRsCameraHudConfigC2SPacket {
     private final boolean hudEnabled;
     private final boolean nightVision;
     private final byte mountModeId;
+    private final int laserFrequency;
 
-    public SetRsCameraHudConfigC2SPacket(BlockPos cameraPos, int argb, boolean hudEnabled, boolean nightVision, RsCameraBlockEntity.CameraMountMode mountMode) {
+    public SetRsCameraHudConfigC2SPacket(BlockPos cameraPos, int argb, boolean hudEnabled, boolean nightVision,
+                                         RsCameraBlockEntity.CameraMountMode mountMode, int laserFrequency) {
         this.cameraPos = cameraPos;
         this.argb = argb;
         this.hudEnabled = hudEnabled;
         this.nightVision = nightVision;
         this.mountModeId = (byte) (mountMode == null ? RsCameraBlockEntity.CameraMountMode.TOP.id : mountMode.id);
+        this.laserFrequency = LaserFrequency.sanitize(laserFrequency);
     }
 
-    public SetRsCameraHudConfigC2SPacket(BlockPos cameraPos, int argb, boolean hudEnabled, boolean nightVision, byte mountModeId) {
+    public SetRsCameraHudConfigC2SPacket(BlockPos cameraPos, int argb, boolean hudEnabled, boolean nightVision,
+                                         byte mountModeId, int laserFrequency) {
         this.cameraPos = cameraPos;
         this.argb = argb;
         this.hudEnabled = hudEnabled;
         this.nightVision = nightVision;
         this.mountModeId = mountModeId;
+        this.laserFrequency = LaserFrequency.sanitize(laserFrequency);
     }
 
     public static void encode(SetRsCameraHudConfigC2SPacket msg, FriendlyByteBuf buf) {
@@ -49,6 +55,7 @@ public class SetRsCameraHudConfigC2SPacket {
         buf.writeBoolean(msg.hudEnabled);
         buf.writeBoolean(msg.nightVision);
         buf.writeByte(msg.mountModeId);
+        buf.writeVarInt(msg.laserFrequency);
     }
 
     public static SetRsCameraHudConfigC2SPacket decode(FriendlyByteBuf buf) {
@@ -57,7 +64,8 @@ public class SetRsCameraHudConfigC2SPacket {
                 buf.readInt(),
                 buf.readBoolean(),
                 buf.readBoolean(),
-                buf.readByte()
+                buf.readByte(),
+                buf.readVarInt()
         );
     }
 
@@ -102,6 +110,9 @@ public class SetRsCameraHudConfigC2SPacket {
             rbe.setHudEnabled(msg.hudEnabled);
             rbe.setNightVisionEnabled(rbe.hasNightVisionUpgrade() && msg.nightVision);
             rbe.setMountMode(RsCameraBlockEntity.CameraMountMode.fromId(msg.mountModeId));
+            if (rbe.hasLaserDesignatorUpgrade()) {
+                rbe.setLaserFrequency(msg.laserFrequency);
+            }
             rbe.setChanged();
 
             level.sendBlockUpdated(msg.cameraPos, level.getBlockState(msg.cameraPos), level.getBlockState(msg.cameraPos), 3);
@@ -118,6 +129,9 @@ public class SetRsCameraHudConfigC2SPacket {
                             cbe.getPersistentData().putBoolean("CamHudEnabled", msg.hudEnabled);
                             cbe.getPersistentData().putBoolean("CamNightVision", rbe.hasNightVisionUpgrade() && msg.nightVision);
                             cbe.getPersistentData().putByte("CamMountMode", msg.mountModeId);
+                            if (rbe.hasLaserDesignatorUpgrade()) {
+                                cbe.getPersistentData().putInt("CamLaserFrequencyHz", msg.laserFrequency);
+                            }
                             cbe.setChanged();
                             sl.sendBlockUpdated(controlPos, sl.getBlockState(controlPos), sl.getBlockState(controlPos), 3);
                         }

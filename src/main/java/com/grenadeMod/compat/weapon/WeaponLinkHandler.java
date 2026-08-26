@@ -1,10 +1,8 @@
 package com.grenadeMod.compat.weapon;
 
 import com.grenadeMod.grenadeMod;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -29,6 +27,9 @@ public class WeaponLinkHandler {
 
     private static final ResourceLocation LINKER_ID = new ResourceLocation("valkyrien_warium", "linker");
     private static final ResourceLocation MULTI_LINKER_ID = new ResourceLocation("valkyrien_warium", "multi_linker_tool");
+    private static final ResourceLocation ROTATOR_ID = new ResourceLocation("valkyrien_warium", "rotator");
+    private static final ResourceLocation VERTICAL_ROTATOR_ID = new ResourceLocation("valkyrien_warium", "vertical_rotator");
+    private static final ResourceLocation CONTROL_SEAT_ID = new ResourceLocation("valkyrien_warium", "control_seat");
 
     private static final Set<String> MISSILE_HARDPOINT_PATHS = Set.of(
             "empty_missile_hardpoint",
@@ -60,6 +61,19 @@ public class WeaponLinkHandler {
         return id != null && WeaponHudService.hasAbbrev(id);
     }
 
+    private static boolean isRotator(Level level, BlockPos pos) {
+        ResourceLocation id = blockId(level, pos);
+        return ROTATOR_ID.equals(id) || VERTICAL_ROTATOR_ID.equals(id);
+    }
+
+    private static boolean isControlSeat(Level level, BlockPos pos) {
+        return CONTROL_SEAT_ID.equals(blockId(level, pos));
+    }
+
+    private static boolean isHudLinkTarget(Level level, BlockPos pos) {
+        return isWhitelistedWeapon(level, pos) || isRotator(level, pos) || isControlSeat(level, pos);
+    }
+
     private static BlockPos readSelectedControlPos(ItemStack held) {
         CompoundTag it = held.getTag();
         if (it == null || !it.contains("SelectedX") || !it.contains("SelectedY") || !it.contains("SelectedZ")) return null;
@@ -82,7 +96,7 @@ public class WeaponLinkHandler {
         return ch;
     }
 
-    private record PendingLink(ResourceLocation dim, long fireTick, BlockPos controlPos, BlockPos weaponPos, java.util.UUID playerId) {}
+    private record PendingLink(ResourceLocation dim, long fireTick, BlockPos controlPos, BlockPos targetPos, java.util.UUID playerId) {}
 
     /**
      * We do NOT cancel the interaction. We just queue a 1-tick-later sync so that
@@ -104,8 +118,7 @@ public class WeaponLinkHandler {
         BlockEntity be = level.getBlockEntity(pos);
         if (be == null) return;
 
-        // Only operate on whitelisted weapons
-        if (!isWhitelistedWeapon(level, pos)) return;
+        if (!isHudLinkTarget(level, pos)) return;
 
         boolean usingLinker = isItem(held, LINKER_ID) || isItem(held, MULTI_LINKER_ID);
         if (!usingLinker) return;
@@ -133,32 +146,30 @@ public class WeaponLinkHandler {
             if (level == null) continue;
             if (level.getGameTime() < p.fireTick) continue;
 
-            if (!isWhitelistedWeapon(level, p.weaponPos)) {
+            if (!isHudLinkTarget(level, p.targetPos)) {
                 it.remove();
                 continue;
             }
 
-            BlockEntity be = level.getBlockEntity(p.weaponPos);
+            BlockEntity be = level.getBlockEntity(p.targetPos);
             if (be == null) {
                 it.remove();
                 continue;
             }
 
-            // Read (only) the weapon's configured channel.
-            int channel = readNativeChannel(be.getPersistentData());
-
-            // Store the link only in our SavedData.
             WeaponHudLinkSavedData links = WeaponHudLinkSavedData.get(level);
-            boolean wasAlreadyLinked = links.getLinkedWeaponsAnyChannel(p.controlPos).contains(p.weaponPos);
-            links.linkWeapon(p.controlPos, channel, p.weaponPos);
-
-            // Match native-style success feedback color.
-            if (!wasAlreadyLinked) {
-                var player = server.getPlayerList().getPlayer(p.playerId);
-                if (player != null) {
-                    player.displayClientMessage(Component.literal("Linked Successfully!").withStyle(ChatFormatting.GOLD), true);
-                }
+            if (isRotator(level, p.targetPos)) {
+                links.linkRotator(p.controlPos, p.targetPos);
+            } else if (isControlSeat(level, p.targetPos)) {
+                links.linkSeat(p.controlPos, p.targetPos);
+            } else {
+                // Read (only) the weapon's configured channel.
+                int channel = readNativeChannel(be.getPersistentData());
+                links.linkWeapon(p.controlPos, channel, p.targetPos);
             }
+
+            // WariumVS already owns the linker action-bar feedback for this
+            // interaction. Do not add a delayed second message over the native one.
 
             it.remove();
         }

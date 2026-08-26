@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "wariumtactics:hydra_rocket_pod"
+    "wariumtactics:hydra_rocket_pod",
+    "wariumtactics:double_autocannon_slab_wing",
+    "wariumtactics:vertical_double_autocannon_slab_wing"
   ]
 }

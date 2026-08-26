@@ -1,0 +1,20 @@
+{
+  "multipart": [
+    { "when": { "type": "left", "facing": "north" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left" } },
+    { "when": { "type": "left", "facing": "east" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left", "y": 90 } },
+    { "when": { "type": "left", "facing": "south" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left", "y": 180 } },
+    { "when": { "type": "left", "facing": "west" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left", "y": 270 } },
+    { "when": { "type": "double", "facing": "north" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left" } },
+    { "when": { "type": "double", "facing": "east" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left", "y": 90 } },
+    { "when": { "type": "double", "facing": "south" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left", "y": 180 } },
+    { "when": { "type": "double", "facing": "west" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_left", "y": 270 } },
+    { "when": { "type": "right", "facing": "north" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right" } },
+    { "when": { "type": "right", "facing": "east" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right", "y": 90 } },
+    { "when": { "type": "right", "facing": "south" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right", "y": 180 } },
+    { "when": { "type": "right", "facing": "west" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right", "y": 270 } },
+    { "when": { "type": "double", "facing": "north" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right" } },
+    { "when": { "type": "double", "facing": "east" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right", "y": 90 } },
+    { "when": { "type": "double", "facing": "south" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right", "y": 180 } },
+    { "when": { "type": "double", "facing": "west" }, "apply": { "model": "wariumtactics:block/vertical_double_autocannon_barrel_slab_right", "y": 270 } }
+  ]
+}

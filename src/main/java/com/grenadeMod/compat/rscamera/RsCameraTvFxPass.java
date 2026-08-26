@@ -1,6 +1,8 @@
 package com.grenadeMod.compat.rscamera;
 
 import com.grenadeMod.grenadeMod;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
+import com.grenadeMod.compat.laserdesignator.SoflamHudClient;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -11,9 +13,11 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -34,9 +38,9 @@ public final class RsCameraTvFxPass {
     // Offscreen buffer used to avoid sampling from the same texture we're writing to.
     private static RenderTarget swap;
 
-    // Manual full-screen TV fallback is expensive. Leave it disabled unless you explicitly
-    // need it for a renderer/shader-pack combination that ignores the normal post-effect path.
-    private static final boolean ENABLE_MANUAL_FX_FALLBACK = false;
+    // Keep an explicit full-screen TV pass active for RS cameras; vanilla post effects can be
+    // skipped or replaced by alternate render pipelines, which makes the remote sight look shaderless.
+    private static final boolean ENABLE_MANUAL_FX_FALLBACK = true;
 
     // If true, print a big on-screen debug label while viewing so you can confirm the code is running.
     private static final boolean DEBUG_LABEL = false;
@@ -47,14 +51,18 @@ public final class RsCameraTvFxPass {
      * Apply the effect right before the crosshair overlay would render.
      * In RS camera view we cancel vanilla crosshair anyway, and draw our own HUD after.
      */
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void onOverlayPre(RenderGuiOverlayEvent.Pre event) {
         if (!isFxActive()) return;
 
-        // Only run once per frame at a deterministic overlay point.
+        // SOFLAM starts its HUD at the hotbar stage, so apply its pass there. Remote cameras and
+        // TV ordnance retain the earlier crosshair stage that already works for those views.
         try {
             if (event.getOverlay() == null) return;
-            if (!event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) return;
+            ResourceLocation renderStage = SoflamHudClient.isScoping()
+                    ? VanillaGuiOverlay.HOTBAR.id()
+                    : VanillaGuiOverlay.CROSSHAIR.id();
+            if (!event.getOverlay().id().equals(renderStage)) return;
         } catch (Throwable ignored) {
             return;
         }
@@ -139,7 +147,7 @@ public final class RsCameraTvFxPass {
     private static boolean isFxActive() {
         if (!ENABLE_MANUAL_FX_FALLBACK) return false;
         try {
-            if (RsCameraClientState.isViewing()) return true;
+            if (RsCameraClientState.isViewing() || TvMissileClientState.isViewing() || SoflamHudClient.isScoping()) return true;
             Minecraft mc = Minecraft.getInstance();
             return mc != null && (mc.getCameraEntity() instanceof RsRemoteCameraEntity);
         } catch (Throwable ignored) {

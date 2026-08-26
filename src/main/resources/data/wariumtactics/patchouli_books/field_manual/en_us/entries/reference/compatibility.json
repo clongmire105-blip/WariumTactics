@@ -1,0 +1,23 @@
+{
+  "name": "Compatibility Notes",
+  "icon": "minecraft:anvil",
+  "category": "wariumtactics:reference",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Required Mods",
+      "text": "Warium Tactics is built around Warium, WariumVS, Valkyrien Skies, Crusty Chunks, Ritchie's Projectile Library, and GeckoLib.$(br2)Patchouli is optional; it only enables this field manual."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Warium Behavior",
+      "text": "When a feature extends Warium or WariumVS, Warium's base behavior usually still matters. For example, radar cycling, control-node linking, projectile behavior, and weapon assembly rules may come from the underlying mods."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Troubleshooting",
+      "text": "If a system does not respond: confirm the relevant block is linked, the required upgrade is installed, the keybind is not conflicting, and the vehicle or target is loaded. For laser systems, also confirm line of sight."
+    }
+  ]
+}

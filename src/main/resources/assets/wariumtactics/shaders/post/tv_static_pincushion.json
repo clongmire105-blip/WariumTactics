@@ -1,0 +1,37 @@
+{
+  "targets": [
+    "static_swap",
+    "pincushion_swap"
+  ],
+  "passes": [
+    {
+      "name": "wariumtactics:tv_static",
+      "intarget": "minecraft:main",
+      "outtarget": "static_swap",
+      "uniforms": [
+        {
+          "name": "NoiseScale",
+          "values": [ 2.0 ]
+        },
+        {
+          "name": "ScanlineStrength",
+          "values": [ 0.45 ]
+        },
+        {
+          "name": "RollStrength",
+          "values": [ 0.018 ]
+        }
+      ]
+    },
+    {
+      "name": "scan_pincushion",
+      "intarget": "static_swap",
+      "outtarget": "pincushion_swap"
+    },
+    {
+      "name": "blit",
+      "intarget": "pincushion_swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}

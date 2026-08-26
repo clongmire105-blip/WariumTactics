@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class RsCameraViewState {
 
-    /** Legacy NBT keys from the old post-exit seat-lock grace window. No longer written by v4. */
+    /** Legacy keys retained only so stale data from older builds can be cleared. */
     public static final String NBT_NO_DISMOUNT_TICKS = "wariumtactics_rs_cam_no_dismount";
     public static final String NBT_NO_DISMOUNT_VEHICLE_ID = "wariumtactics_rs_cam_no_dismount_vehicle";
 
@@ -38,7 +38,7 @@ public final class RsCameraViewState {
     ) {}
 
     private static final Map<UUID, Entry> VIEWING = new ConcurrentHashMap<>();
-    private record HudCfg(int argb, boolean enabled, boolean nightVision) {}
+    private record HudCfg(int argb, boolean enabled, boolean nightVision, boolean laserDesignator, int laserFrequency) {}
 
     private static BlockPos resolveLinkedControlPos(ServerLevel level, BlockPos cameraPos) {
         if (level == null || cameraPos == null) return null;
@@ -64,6 +64,16 @@ public final class RsCameraViewState {
         int argb = RsCameraHudDefaults.DEFAULT_HUD_COLOR;
         boolean enabled = true;
         boolean nightVision = false;
+        boolean laserDesignator = false;
+        int laserFrequency = com.grenadeMod.compat.laserdesignator.LaserFrequency.DEFAULT_HZ;
+
+        try {
+            var be = level.getBlockEntity(cameraPos);
+            if (be instanceof RsCameraBlockEntity rbe) {
+                laserDesignator = rbe.hasLaserDesignatorUpgrade();
+                laserFrequency = rbe.getLaserFrequency();
+            }
+        } catch (Throwable ignored) {}
 
         // Prefer: control node linked directly to this RS camera block.
         try {
@@ -79,7 +89,7 @@ public final class RsCameraViewState {
                         nightVision = false;
                     }
                     if ((argb >>> 24) == 0) argb = (0xFF << 24) | (argb & 0x00FFFFFF);
-                    return new HudCfg(argb, enabled, nightVision);
+                    return new HudCfg(argb, enabled, nightVision, laserDesignator, laserFrequency);
                 }
             }
         } catch (Throwable ignored) {}
@@ -91,11 +101,13 @@ public final class RsCameraViewState {
                 argb = rbe.getHudColor();
                 enabled = rbe.isHudEnabled();
                 nightVision = rbe.hasNightVisionUpgrade() && rbe.isNightVisionEnabled();
+                laserDesignator = rbe.hasLaserDesignatorUpgrade();
+                laserFrequency = rbe.getLaserFrequency();
             }
         } catch (Throwable ignored) {}
 
         if ((argb >>> 24) == 0) argb = (0xFF << 24) | (argb & 0x00FFFFFF);
-        return new HudCfg(argb, enabled, nightVision);
+        return new HudCfg(argb, enabled, nightVision, laserDesignator, laserFrequency);
     }
 
     /** Push the CURRENT resolved HUD config (including night vision) to any players currently viewing the given camera. */
@@ -117,7 +129,7 @@ public final class RsCameraViewState {
 
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(me.getKey());
             if (player != null) {
-                ModNetworking.sendToPlayer(player, new RsCameraHudUpdateS2CPacket(argb, enabled, nv));
+                ModNetworking.sendToPlayer(player, new RsCameraHudUpdateS2CPacket(argb, enabled, nv, cfg.laserDesignator, cfg.laserFrequency));
             }
         }
     }
@@ -142,8 +154,7 @@ public final class RsCameraViewState {
         return count;
     }
 
-    /** Clears stale no-dismount NBT written by older RS camera builds. */
-    private static void clearLegacyNoDismount(ServerPlayer player) {
+    public static void clearNoDismountGrace(ServerPlayer player) {
         if (player == null) return;
         try {
             player.getPersistentData().remove(NBT_NO_DISMOUNT_TICKS);
@@ -211,13 +222,14 @@ public final class RsCameraViewState {
         }
 
         int initialCardCount = Math.max(1, countCameraControlCards(player));
-        clearLegacyNoDismount(player);
+        clearNoDismountGrace(player);
         VIEWING.put(player.getUUID(), new Entry(vehicle.getId(), camDim, camPos.immutable(), camEnt.getId(), seatId, forced, initialCardCount));
 
         BlockPos linkedControlPos = resolveLinkedControlPos(level, camPos);
 
         HudCfg cfg = resolveHudConfig(level, camPos, linkedControlPos);
-        ModNetworking.sendToPlayer(player, new RsCameraStartS2CPacket(camEnt.getId(), camPos, linkedControlPos, cfg.argb, cfg.enabled, cfg.nightVision));
+        ModNetworking.sendToPlayer(player, new RsCameraStartS2CPacket(camEnt.getId(), camPos, linkedControlPos,
+                cfg.argb, cfg.enabled, cfg.nightVision, cfg.laserDesignator, cfg.laserFrequency));
     }
 
     public static void stopViewing(ServerPlayer player) {
@@ -228,10 +240,7 @@ public final class RsCameraViewState {
         if (player == null) return;
         Entry e = VIEWING.remove(player.getUUID());
 
-        // v4 intentionally removed the post-exit no-dismount grace window.
-        // While viewing, dismount is still blocked by RsCameraServerEvents#onMount.
-        // After exit, the player may immediately leave their seat normally.
-        clearLegacyNoDismount(player);
+        clearNoDismountGrace(player);
 
         // First: tell the client to exit camera view (switch POV back).
         ModNetworking.sendToPlayer(player, new RsCameraStopS2CPacket(disconnected));
@@ -254,6 +263,6 @@ public final class RsCameraViewState {
         if (e != null) {
             // No client packets here (used for logout/death).
         }
-        clearLegacyNoDismount(player);
+        clearNoDismountGrace(player);
     }
 }

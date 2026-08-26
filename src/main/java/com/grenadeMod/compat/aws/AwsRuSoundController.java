@@ -56,6 +56,7 @@ public final class AwsRuSoundController {
     private static final long MISSILE_CLIP_TICKS = 46L;    // full clip replay while threat is detected
     private static final long RADAR_LOCK_GRACE_TICKS = 30L;
     private static final long MISSILE_GRACE_TICKS = 20L;
+    private static final long MISSILE_SCAN_INTERVAL_TICKS = 4L;
 
     private static final Map<BlockKey, RuntimeState> RUNTIME = new ConcurrentHashMap<>();
 
@@ -121,6 +122,7 @@ public final class AwsRuSoundController {
         long now = level.getGameTime();
         BlockKey key = new BlockKey(level.dimension().location(), pos.asLong());
         RuntimeState state = RUNTIME.computeIfAbsent(key, ignored -> new RuntimeState());
+        state.lastExecutionTick = now;
 
         boolean radarLockActive = consumeRadarPing(level, pos);
         if (radarLockActive) {
@@ -139,7 +141,12 @@ public final class AwsRuSoundController {
         }
 
         Vec3 warningWorldPos = getWorldWarningPos(level, pos, x, y, z);
-        MissileThreat threat = findNearestApproachingMissile(levelAccessor, warningWorldPos);
+        MissileThreat threat = state.cachedMissileThreat;
+        if (now >= state.nextMissileScanTick) {
+            threat = findNearestApproachingMissile(levelAccessor, warningWorldPos);
+            state.cachedMissileThreat = threat;
+            state.nextMissileScanTick = now + MISSILE_SCAN_INTERVAL_TICKS;
+        }
         if (threat != null) {
             boolean newThreatEpisode = (now - state.lastMissileThreatTick) > MISSILE_GRACE_TICKS;
             state.lastMissileThreatTick = now;
@@ -244,10 +251,13 @@ public final class AwsRuSoundController {
     }
 
     private static final class RuntimeState {
+        private long lastExecutionTick = Long.MIN_VALUE / 4L;
         private long lastRadarPingTick = Long.MIN_VALUE / 4L;
         private long nextRadarLockLoopTick = Long.MIN_VALUE / 4L;
         private long lastMissileThreatTick = Long.MIN_VALUE / 4L;
         private long nextMissilePlayTick = Long.MIN_VALUE / 4L;
+        private long nextMissileScanTick = Long.MIN_VALUE / 4L;
+        private MissileThreat cachedMissileThreat;
 
         private void resetRadar() {
             lastRadarPingTick = Long.MIN_VALUE / 4L;
@@ -257,10 +267,11 @@ public final class AwsRuSoundController {
         private void resetMissile() {
             lastMissileThreatTick = Long.MIN_VALUE / 4L;
             nextMissilePlayTick = Long.MIN_VALUE / 4L;
+            cachedMissileThreat = null;
         }
 
         private boolean isExpired(long now) {
-            return (now - lastRadarPingTick) > 200L && (now - lastMissileThreatTick) > 200L;
+            return (now - lastExecutionTick) > 200L;
         }
     }
 

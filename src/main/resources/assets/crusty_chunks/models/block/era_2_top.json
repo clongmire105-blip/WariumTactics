@@ -1,9 +1,0 @@
-{
-  "parent": "crusty_chunks:custom/era2_top",
-  "textures": {
-    "all": "crusty_chunks:block/armor_green",
-    "particle": "crusty_chunks:block/armor_green",
-    "1": "crusty_chunks:block/eratiles_era2_top"
-  },
-  "render_type": "solid"
-}

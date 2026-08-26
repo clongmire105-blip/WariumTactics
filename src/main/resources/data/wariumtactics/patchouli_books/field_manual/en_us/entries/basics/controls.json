@@ -1,0 +1,23 @@
+{
+  "name": "Controls & HUD",
+  "icon": "minecraft:compass",
+  "category": "wariumtactics:basics",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Keybinds",
+      "text": "Check Controls > Warium Tactics after installing. Important binds include reload, RS camera zoom, camera TV/green mode, camera laser designation mode, designation confirm, designation type, and radar screen toggles.$(br2)Key names can be changed like normal Minecraft controls."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Camera Exit",
+      "text": "While viewing an RS camera or TV missile camera, pressing Shift exits the view. When seated on a VS vehicle, Warium Tactics attempts to exit only the view and keep you in the seat.$(br2)If another mod also handles dismounts, release Shift after exiting to avoid a second dismount input."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "HUD Layers",
+      "text": "Camera, radar, missile-warning, and laser-designation HUDs are drawn only when their systems are active. Some HUDs intentionally hide WariumVS overlays while a remote camera or TV missile owns the view."
+    }
+  ]
+}

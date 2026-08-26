@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,7 +38,9 @@ public abstract class RsCameraVSGameUtilsMountedShipDataMixin {
         Float partialTick,
         CallbackInfoReturnable<org.valkyrienskies.mod.common.entity.ShipMountedToData> cir
     ) {
-        if (!RsCameraClientState.isViewing()) return;
+        boolean rsViewing = RsCameraClientState.isViewing();
+        boolean tvViewing = TvMissileClientState.isViewing();
+        if (!rsViewing && !tvViewing) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || mc.level == null) return;
@@ -46,15 +49,23 @@ public abstract class RsCameraVSGameUtilsMountedShipDataMixin {
         // itself must be allowed to fall through to VS normally.
         if (entity != mc.player) return;
 
-        int cameraId = RsCameraClientState.getCameraEntityId();
-        if (cameraId < 0) return;
-
-        Entity remoteCamera = mc.level.getEntity(cameraId);
+        Entity remoteCamera;
+        if (tvViewing) {
+            // TV ordnance can use a local pose proxy that is not in the level entity
+            // list. Use the active camera entity rather than resolving by id. If this
+            // proxy has no VS mounted data, returning null intentionally disables the
+            // local-player mounted camera path.
+            remoteCamera = mc.getCameraEntity();
+        } else {
+            int cameraId = RsCameraClientState.getCameraEntityId();
+            if (cameraId < 0) return;
+            remoteCamera = mc.level.getEntity(cameraId);
+        }
         if (remoteCamera == null || remoteCamera == mc.player) return;
 
         // This second call re-enters this injected method, but entity != mc.player,
         // so it falls through to VS's real implementation and returns the camera seat's
-        // ShipMountedToData when the RS camera is on a ship, or null when it is not.
+        // ShipMountedToData when the remote camera is on a ship, or null when it is not.
         cir.setReturnValue(org.valkyrienskies.mod.common.VSGameUtilsKt.getShipMountedToData(remoteCamera, partialTick));
     }
 }

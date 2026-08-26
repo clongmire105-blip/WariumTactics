@@ -17,7 +17,7 @@ public final class WariumTacticsServerConfig {
     /** FE generated per tick by Warium's Power Reactor procedure (crusty_chunks power reactor). */
     public static final ForgeConfigSpec.IntValue POWER_REACTOR_FE_PER_TICK;
 
-    /** Total RAC rounds fired each tick. 5 rounds/tick = 6000 RPM. */
+    /** Total RAC rounds fired each tick. 1 round/tick = stock Warium behavior. */
     public static final ForgeConfigSpec.IntValue ROTARY_AUTOCANNON_ROUNDS_PER_TICK;
 
     /** Maximum active flight time, in ticks, for Warium's Large Radar Missile. */
@@ -32,8 +32,8 @@ public final class WariumTacticsServerConfig {
     /** Maximum active flight time, in ticks, for Warium's IR missile. */
     public static final ForgeConfigSpec.IntValue IR_MISSILE_MAX_TIME_TICKS;
 
-    /** Base power used by Warium's jet turbine, which also affects jet gearbox output. */
-    public static final ForgeConfigSpec.DoubleValue JET_ENGINE_BASE_POWER;
+    /** Test-only option: completed handheld laser locks persist until the target uses smoke countermeasures. */
+    public static final ForgeConfigSpec.BooleanValue LASER_DESIGNATOR_PERSIST_LOCKS_FOR_TESTING;
 
     /** Disables WariumVS' server-spawned HeliEffectEntity churn for helicopter rotors. */
     public static final ForgeConfigSpec.BooleanValue DISABLE_HELI_ROTOR_EFFECT_ENTITY;
@@ -43,6 +43,7 @@ public final class WariumTacticsServerConfig {
 
     /** How often heli rotors recompute their obstruction sweep, in ticks. */
     public static final ForgeConfigSpec.IntValue HELI_ROTOR_OBSTRUCTION_SCAN_INTERVAL_TICKS;
+
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -68,7 +69,7 @@ public final class WariumTacticsServerConfig {
                 .comment("Total RAC rounds fired per game tick.",
                          "1 = stock Warium behavior (1200 RPM).",
                          "5 = 6000 RPM.")
-                .defineInRange("rotaryAutocannonRoundsPerTick", 5, 1, 20);
+                .defineInRange("rotaryAutocannonRoundsPerTick", 1, 1, 20);
 
         b.comment("Missile lifetime / active thrust time tweaks").push("missiles");
 
@@ -101,14 +102,13 @@ public final class WariumTacticsServerConfig {
 
         b.pop();
 
-        b.comment("Jet propulsion / gearbox tweaks").push("jet");
+        b.comment("Laser designator testing tweaks").push("laser_designator");
 
-        JET_ENGINE_BASE_POWER = b
-                .comment("Base power used by Warium's jet turbine before afterburner.",
-                         "Stock Warium value is 51.0.",
-                         "WariumTactics default is 75.0 so the jet gearbox is stronger than a medium petrol engine.",
-                         "Because the stock jet gearbox inherits turbine power, this setting also changes jet gearbox output.")
-                .defineInRange("jetEngineBasePower", 75.0D, 0.0D, 1_000_000.0D);
+        LASER_DESIGNATOR_PERSIST_LOCKS_FOR_TESTING = b
+                .comment("Testing-only convenience option for solo testing.",
+                         "false = normal behavior: handheld laser designation must be continuously maintained and is lost when the designator stops painting or loses line-of-sight.",
+                         "true = once the 5 second lock is completed, the painted target remains targetable by linked strike ordnance until that target clears it with smoke countermeasures, the designator logs out, or the server restarts.")
+                .define("persistCompletedLocksUntilSmokeCountermeasure", false);
 
         b.pop();
 

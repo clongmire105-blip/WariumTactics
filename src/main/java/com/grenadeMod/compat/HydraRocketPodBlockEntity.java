@@ -40,8 +40,8 @@ public class HydraRocketPodBlockEntity extends BlockEntity {
 
     public enum AmmoType {
         NONE(() -> null, "Empty"),
-        HYDRA(() -> HydraRocketContent.HYDRA_ROCKET.get(), "Hydra Rocket"),
-        WHITE_PHOSPHORUS(() -> HydraRocketContent.HYDRA_WP_ROCKET.get(), "Hydra WP Rocket");
+        HYDRA(() -> HydraRocketContent.HYDRA_ROCKET.get(), "Mosquito Rocket"),
+        WHITE_PHOSPHORUS(() -> HydraRocketContent.HYDRA_WP_ROCKET.get(), "Mosquito WP Rocket");
 
         private final Supplier<Item> itemSupplier;
         private final String displayName;
@@ -334,7 +334,7 @@ public class HydraRocketPodBlockEntity extends BlockEntity {
                     pod.sync();
                     if (result == FireResult.MISSING_CHAMBERS) {
                         notifyNearbyPlayers(serverLevel, pos,
-                                Component.literal("Unable to fire. Need one hydra chambers behind the pod").withStyle(ChatFormatting.RED));
+                                Component.literal("Unable to fire. Need one Mosquito chamber behind the pod").withStyle(ChatFormatting.RED));
                     }
                 }
             }
@@ -346,7 +346,7 @@ public class HydraRocketPodBlockEntity extends BlockEntity {
             FireResult result = pod.beginFiringSequence(serverLevel, pos, state);
             if (result == FireResult.MISSING_CHAMBERS) {
                 notifyNearbyPlayers(serverLevel, pos,
-                        Component.literal("Unable to fire. Need one hydra chambers behind the pod").withStyle(ChatFormatting.RED));
+                        Component.literal("Unable to fire. Need one Mosquito chamber behind the pod").withStyle(ChatFormatting.RED));
             }
         } else if (!controlPowered && pod.isControlTriggerPowered()) {
             pod.setControlTriggerPowered(false);

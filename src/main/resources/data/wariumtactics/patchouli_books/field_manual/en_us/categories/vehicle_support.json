@@ -1,0 +1,6 @@
+{
+    "name":  "Vehicle Support",
+    "description":  "Radar support, fuel, timers, sirens, and vehicle utility blocks.",
+    "icon":  "wariumtactics:air_raid_siren",
+    "sortnum":  5
+}

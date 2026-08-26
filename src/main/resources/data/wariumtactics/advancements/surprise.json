@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "item": "wariumtactics:c4_detonator"
+    },
+    "title": {
+      "translate": "advancements.wariumtactics.surprise.title"
+    },
+    "description": {
+      "translate": "advancements.wariumtactics.surprise.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "parent": "minecraft:story/root",
+  "criteria": {
+    "surprise": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "crusty_chunks:block/aluminumarmor",
+    "up": "crusty_chunks:block/aluminumarmor",
+    "north": "wariumtactics:block/aluminum_double_autocannon_barrel_slab",
+    "east": "crusty_chunks:block/aluminumarmor",
+    "south": "wariumtactics:block/aluminum_double_autocannon_barrel_slab",
+    "west": "crusty_chunks:block/aluminumarmor",
+    "particle": "crusty_chunks:block/aluminumarmor"
+  }
+}

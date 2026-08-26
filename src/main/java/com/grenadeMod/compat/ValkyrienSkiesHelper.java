@@ -1,6 +1,7 @@
 package com.grenadeMod.compat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -74,6 +75,24 @@ public class ValkyrienSkiesHelper {
         return null;
     }
 
+    /**
+     * Exact ownership lookup for coordinate-sensitive operations such as ordnance
+     * launch transforms. Unlike tryResolveShipAtPos, this never borrows a nearby ship.
+     */
+    public static Ship getShipManagingPosExact(Level level, BlockPos pos) {
+        if (level == null || pos == null) return null;
+        return VSGameUtilsKt.getShipManagingPos(level, pos);
+    }
+
+    /**
+     * Matches WariumVS's rotator lookup. Rotator bearings only act on loaded
+     * child ships, so this intentionally does not return an unloaded ship record.
+     */
+    public static Ship getLoadedShipManagingPos(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null) return null;
+        return VSGameUtilsKt.getLoadedShipManagingPos(level, pos);
+    }
+
     public static Long tryResolveShipId(Level level, BlockPos pos) {
         Ship ship = tryResolveShipAtPos(level, pos);
         if (ship == null) return null;
@@ -95,6 +114,26 @@ public class ValkyrienSkiesHelper {
         return VSGameUtilsKt.getShipMountedToData(entity, partialTick);
     }
 
+    /**
+     * Resolves an entity's physical world position even when a VS-mounted entity is
+     * represented at a shipyard-space mount position on the server.
+     */
+    public static Vec3 getEntityWorldPosition(Entity entity, Float partialTick) {
+        if (entity == null) return Vec3.ZERO;
+
+        ShipMountedToData mounted = VSGameUtilsKt.getShipMountedToData(entity, partialTick);
+        if (mounted != null && mounted.getShipMountedTo() != null && mounted.getMountPosInShip() != null
+                && mounted.getShipMountedTo().getTransform() != null) {
+            Vector3d world = new Vector3d(mounted.getMountPosInShip());
+            mounted.getShipMountedTo().getTransform().getShipToWorld().transformPosition(world);
+            return new Vec3(world.x, world.y, world.z);
+        }
+
+        // This is a no-op for ordinary world-space entities, and transforms entities
+        // whose raw position is managed by a ship but has no explicit mount provider.
+        return VSGameUtilsKt.toWorldCoordinates(entity.level(), entity.position());
+    }
+
     public static Vec3 toWorldCoordinates(Level level, Vec3 shipyardPos) {
         if (level == null || shipyardPos == null) return shipyardPos;
         return VSGameUtilsKt.toWorldCoordinates(level, shipyardPos);
@@ -107,6 +146,16 @@ public class ValkyrienSkiesHelper {
         return VSGameUtilsKt.toWorldCoordinates(level, maybeShipyardPos);
     }
 
+    public static Vec3 toWorldCoordinatesExact(Level level, BlockPos anchorPos, Vec3 shipyardPos) {
+        if (level == null || anchorPos == null || shipyardPos == null) return shipyardPos;
+        Ship ship = getShipManagingPosExact(level, anchorPos);
+        if (ship == null || ship.getTransform() == null) return shipyardPos;
+
+        Vector3d vec = new Vector3d(shipyardPos.x, shipyardPos.y, shipyardPos.z);
+        ship.getTransform().getShipToWorld().transformPosition(vec);
+        return new Vec3(vec.x, vec.y, vec.z);
+    }
+
     public static Vec3 toWorldDirection(Level level, BlockPos anchorPos, Vec3 localDirection) {
         if (level == null || anchorPos == null || localDirection == null) return localDirection;
         Ship ship = tryResolveShipAtPos(level, anchorPos);
@@ -115,6 +164,17 @@ public class ValkyrienSkiesHelper {
         if (tx == null) return localDirection;
 
         Quaterniond q = new Quaterniond(tx.getShipToWorldRotation());
+        Vector3d vec = new Vector3d(localDirection.x, localDirection.y, localDirection.z);
+        q.transform(vec);
+        return new Vec3(vec.x, vec.y, vec.z);
+    }
+
+    public static Vec3 toWorldDirectionExact(Level level, BlockPos anchorPos, Vec3 localDirection) {
+        if (level == null || anchorPos == null || localDirection == null) return localDirection;
+        Ship ship = getShipManagingPosExact(level, anchorPos);
+        if (ship == null || ship.getTransform() == null) return localDirection;
+
+        Quaterniond q = new Quaterniond(ship.getTransform().getShipToWorldRotation());
         Vector3d vec = new Vector3d(localDirection.x, localDirection.y, localDirection.z);
         q.transform(vec);
         return new Vec3(vec.x, vec.y, vec.z);

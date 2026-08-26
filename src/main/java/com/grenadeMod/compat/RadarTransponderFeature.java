@@ -1,6 +1,7 @@
 package com.grenadeMod.compat;
 
 import com.grenadeMod.grenadeMod;
+import com.grenadeMod.compat.radar.ModularRadarSnapshotBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -55,12 +57,15 @@ public final class RadarTransponderFeature {
     // ------------------------------------------------------------
     public static final ResourceLocation VS_WARIUM_SMALL_RADAR = new ResourceLocation("valkyrien_warium", "small_radar");
     public static final ResourceLocation VS_WARIUM_MODULAR_CORE = new ResourceLocation("valkyrien_warium", "modular_radar_core");
+    public static final ResourceLocation CC_SMALL_RADAR = new ResourceLocation("crusty_chunks", "small_radar");
+    public static final ResourceLocation CC_MODULAR_CORE = new ResourceLocation("crusty_chunks", "modular_radar_core");
 
     // ------------------------------------------------------------
     // Configure tool (WariumVS)
     // ------------------------------------------------------------
     private static final ResourceLocation CONFIG_TOOL_1 = new ResourceLocation("valkyrien_warium", "multi_configure_tool");
     private static final ResourceLocation CONFIG_TOOL_2 = new ResourceLocation("valkyrien_warium", "tool_configurer");
+    private static final ResourceLocation CONFIG_TOOL_3 = new ResourceLocation("valkyrien_warium", "control_shifter");
 
     // ------------------------------------------------------------
     // Seat entity class name (MCreator)
@@ -191,7 +196,7 @@ public final class RadarTransponderFeature {
         /**
          * Open transponder GUI when right-clicking a WariumVS radar block with the configure tool.
          */
-        @SubscribeEvent
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onRightClick(PlayerInteractEvent.RightClickBlock e) {
             Level level = e.getLevel();
             if (level.isClientSide) return;
@@ -207,7 +212,7 @@ public final class RadarTransponderFeature {
             Block block = level.getBlockState(pos).getBlock();
             ResourceLocation key = ForgeRegistries.BLOCKS.getKey(block);
             if (key == null) return;
-            if (!key.equals(VS_WARIUM_SMALL_RADAR) && !key.equals(VS_WARIUM_MODULAR_CORE)) return;
+            if (!isSupportedRadarBlock(key)) return;
 
             BlockEntity be = level.getBlockEntity(pos);
             if (be == null) return;
@@ -223,11 +228,22 @@ public final class RadarTransponderFeature {
         }
     }
 
-    private static boolean isConfigureTool(ItemStack stack) {
+    private static boolean isSupportedRadarBlock(ResourceLocation key) {
+        return Objects.equals(key, VS_WARIUM_SMALL_RADAR)
+                || Objects.equals(key, VS_WARIUM_MODULAR_CORE)
+                || Objects.equals(key, CC_SMALL_RADAR)
+                || Objects.equals(key, CC_MODULAR_CORE);
+    }
+
+    public static boolean isConfigureTool(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         Item item = stack.getItem();
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(item);
-        return Objects.equals(id, CONFIG_TOOL_1) || Objects.equals(id, CONFIG_TOOL_2);
+        if (id == null) return false;
+        if (Objects.equals(id, CONFIG_TOOL_1) || Objects.equals(id, CONFIG_TOOL_2) || Objects.equals(id, CONFIG_TOOL_3)) return true;
+        if (!"valkyrien_warium".equals(id.getNamespace()) && !"crusty_chunks".equals(id.getNamespace()) && !grenadeMod.MODID.equals(id.getNamespace())) return false;
+        String path = id.getPath();
+        return path.contains("screwdriver") || path.contains("configurer") || path.contains("configure");
     }
 
     // ------------------------------------------------------------
@@ -436,6 +452,34 @@ public final class RadarTransponderFeature {
         }
 
         return null;
+    }
+
+    public static String findLocalTransponderCode(Level level, BlockPos controlPos) {
+        if (level == null || controlPos == null) return "";
+
+        if (ModList.get().isLoaded("valkyrienskies")) {
+            Long shipId = ValkyrienSkiesHelper.tryResolveShipId(level, controlPos);
+            if (shipId != null) {
+                String cached = SHIP_TRANSPONDER.get(shipId);
+                if (cached != null && !cached.isBlank()) {
+                    return sanitizeCode(cached);
+                }
+            }
+        }
+
+        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            for (BlockPos radarPos : ModularRadarSnapshotBuilder.cachedRadarsForControl(serverLevel, controlPos)) {
+                BlockEntity radar = level.getBlockEntity(radarPos);
+                if (radar == null) continue;
+                String code = radar.getPersistentData().getString(NBT_TRANSPONDER_CODE);
+                if (code != null && !code.isBlank()) {
+                    return sanitizeCode(code);
+                }
+            }
+        }
+
+        String nearby = findRadarCodeNear(level, controlPos, 16);
+        return nearby == null ? "" : sanitizeCode(nearby);
     }
 
 }

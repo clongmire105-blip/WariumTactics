@@ -25,9 +25,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  *   CURRENT camera entity when RS Camera viewing is active.
  * - This restores the 2.3.x behavior and makes remote POV work while the player remains seated.
  *
- * Notes:
- * - This mixin targets a VS mixin class (org.valkyrienskies.mod.mixin.client.renderer.MixinGameRenderer).
- * - require=0 so if VS internals change, we fail open (no crash; worst-case old behavior returns).
+ * This targets the VS mixin directly so the redirect is applied while its wrapper is
+ * being merged into GameRenderer. Targeting the already-transformed GameRenderer is
+ * too late and silently misses the synthetic wrapper method on VS 2.4.x.
  */
 @Pseudo
 @Mixin(targets = "org.valkyrienskies.mod.mixin.client.renderer.MixinGameRenderer", remap = false, priority = 50)

@@ -1,0 +1,21 @@
+{
+  "name": "Warium Tactics Field Manual",
+  "subtitle": "Vehicle warfare notes",
+  "landing_text": "A practical field guide for Warium Tactics: cameras, laser designation, ordnance, explosives, vehicle support, and field gear.$(br2)Patchouli is optional. If this book is visible, Patchouli is installed and reading the bundled manual data.",
+  "version": "1",
+  "use_resource_pack": true,
+  "book_texture": "patchouli:textures/gui/book_green.png",
+  "model": "patchouli:book_green",
+  "index_icon": "wariumtactics:laser_designator_scope",
+  "creative_tab": "wariumtactics:warium_tactics_tab",
+  "show_progress": false,
+  "text_color": "202020",
+  "header_color": "2F5F2F",
+  "nameplate_color": "5C8A3D",
+  "link_color": "306EBA",
+  "link_hover_color": "5C8A3D",
+  "macros": {
+    "$(wt)": "$(6)Warium Tactics$()",
+    "$(warn)": "$(c)Warning:$()"
+  }
+}

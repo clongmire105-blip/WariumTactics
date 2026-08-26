@@ -1,0 +1,13 @@
+{
+    "variants":  {
+                     "type=bottom":  {
+                                         "model":  "wariumtactics:block/gray_slab_stabilizer"
+                                     },
+                     "type=top":  {
+                                      "model":  "wariumtactics:block/gray_slab_stabilizer_top"
+                                  },
+                     "type=double":  {
+                                         "model":  "wariumtactics:block/gray_slab_stabilizer_full"
+                                     }
+                 }
+}

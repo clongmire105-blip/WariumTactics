@@ -1,11 +1,14 @@
 package com.grenadeMod.compat;
 
+import com.grenadeMod.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
 
 import net.mcreator.crustychunks.init.CrustyChunksModBlocks;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -38,12 +41,14 @@ import java.util.Set;
  */
 public final class AutocannonDrumAmmoPool {
 
-    private static final String TAG_AMMO = "Ammo";
-    private static final String TAG_AMMO_TYPE = "AmmoType";
+    public static final String TAG_AMMO = "Ammo";
+    public static final String TAG_AMMO_TYPE = "AmmoType";
 
     // Light autocannon / rotary: 200. Heavy autocannon: 75.
     private static final int CAP_SMALL_AUTOCANNON = 200;
     private static final int CAP_HEAVY_AUTOCANNON = 75;
+    private static final int CAP_SMALL_AUTOCANNON_SLAB = 100;
+    private static final int CAP_HEAVY_AUTOCANNON_SLAB = 40;
 
     // Safety cap to avoid pathological networks causing lag.
     private static final int MAX_DRUMS = 64;
@@ -66,8 +71,8 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
     BlockEntity feederBe = world.getBlockEntity(feederPos);
     if (feederBe == null) return;
 
-    String ammoType = feederBe.getPersistentData().getString(TAG_AMMO_TYPE);
-    if (ammoType == null || ammoType.isEmpty()) return;
+    String ammoType = resolveAmmoType(world, feederPos, feederBe);
+    if (ammoType.isEmpty()) return;
 
     pipelineTowardFeeder(world, feederPos, ammoType, cap);
     clampAndTopOffFeeder(world, feederPos, ammoType, cap);
@@ -95,8 +100,8 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
         BlockEntity feederBe = world.getBlockEntity(feederPos);
         if (feederBe == null) return;
 
-        String ammoType = feederBe.getPersistentData().getString(TAG_AMMO_TYPE);
-        if (ammoType == null || ammoType.isEmpty()) return;
+        String ammoType = resolveAmmoType(world, feederPos, feederBe);
+        if (ammoType.isEmpty()) return;
 
         int cap = capacityForCannon(cannonId);
 
@@ -116,9 +121,76 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
     private static BlockPos findFeederDrum(LevelAccessor world, BlockPos cannonPos) {
         for (Direction d : WARIUM_FEEDER_DIRS) {
             BlockPos np = cannonPos.relative(d);
-            if (world.getBlockState(np).getBlock() == CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) return np;
+            if (isAutocannonDrum(world.getBlockState(np))) return np;
         }
         return null;
+    }
+
+    public static boolean isAutocannonDrum(BlockState state) {
+        return state.getBlock() == CrustyChunksModBlocks.AUTOCANNON_DRUM.get()
+                || state.getBlock() == ModBlocks.AUTOCANNON_DRUM_SLAB.get();
+    }
+
+    /**
+     * Warium's fire procedures compare the feeder block by identity. Mixins use
+     * this view only during those scans so the slab remains a slab everywhere else.
+     */
+    public static BlockState asNativeDrumForWarium(BlockState state) {
+        if (state.getBlock() == ModBlocks.AUTOCANNON_DRUM_SLAB.get()) {
+            return CrustyChunksModBlocks.AUTOCANNON_DRUM.get().defaultBlockState();
+        }
+        return state;
+    }
+
+    public static int slabCapacityForAmmoType(String ammoType) {
+        return ammoType != null && ammoType.startsWith("Small")
+                ? CAP_SMALL_AUTOCANNON_SLAB
+                : CAP_HEAVY_AUTOCANNON_SLAB;
+    }
+
+    public static int slabCapacityForAmmoType(String ammoType, BlockState state) {
+        return state.hasProperty(SlabBlock.TYPE) && state.getValue(SlabBlock.TYPE) == SlabType.DOUBLE
+                ? nativeCapacityForAmmoType(ammoType)
+                : slabCapacityForAmmoType(ammoType);
+    }
+
+    /**
+     * A paired slab drum is a complete Warium drum, so it uses Warium's exact
+     * capacity rather than two rounded half-drum capacities.
+     */
+    private static int nativeCapacityForAmmoType(String ammoType) {
+        return ammoType != null && ammoType.startsWith("Small")
+                ? CAP_SMALL_AUTOCANNON
+                : CAP_HEAVY_AUTOCANNON;
+    }
+
+    /**
+     * Enforces the physical capacity of a slab drum after any external reload
+     * path, including Warium procedures that write its persistent NBT directly.
+     */
+    public static void clampSlabDrum(LevelAccessor world, BlockPos pos) {
+        if (world == null || world.isClientSide()
+                || world.getBlockState(pos).getBlock() != ModBlocks.AUTOCANNON_DRUM_SLAB.get()) {
+            return;
+        }
+
+        BlockEntity blockEntity = world.getBlockEntity(pos);
+        if (blockEntity == null) return;
+
+        String ammoType = blockEntity.getPersistentData().getString(TAG_AMMO_TYPE);
+        int capacity = slabCapacityForAmmoType(ammoType, world.getBlockState(pos));
+        double ammo = blockEntity.getPersistentData().getDouble(TAG_AMMO);
+        if (ammo > capacity) {
+            blockEntity.getPersistentData().putDouble(TAG_AMMO, capacity);
+            blockEntity.setChanged();
+        }
+    }
+
+    private static int capacityForDrum(
+            LevelAccessor world, BlockPos drumPos, String ammoType, int nativeCapacity) {
+        return world.getBlockState(drumPos).getBlock() == ModBlocks.AUTOCANNON_DRUM_SLAB.get()
+                ? slabCapacityForAmmoType(ammoType, world.getBlockState(drumPos))
+                : nativeCapacity;
     }
 
     private static int capacityForCannon(ResourceLocation cannonId) {
@@ -129,6 +201,45 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
             return CAP_HEAVY_AUTOCANNON;
         }
         return CAP_SMALL_AUTOCANNON;
+    }
+
+    /**
+     * A completely drained feeder can lose its AmmoType while a connected
+     * reservoir still has ammunition. Adopt the nearest live reservoir type so
+     * the network can recover instead of remaining permanently disconnected.
+     */
+    private static String resolveAmmoType(LevelAccessor world, BlockPos feederPos, BlockEntity feederBe) {
+        String feederType = feederBe.getPersistentData().getString(TAG_AMMO_TYPE);
+        if (feederType != null && !feederType.isEmpty()) {
+            return feederType;
+        }
+
+        Set<BlockPos> visited = new HashSet<>();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        visited.add(feederPos);
+        queue.add(feederPos);
+
+        while (!queue.isEmpty() && visited.size() < MAX_DRUMS) {
+            BlockPos current = queue.removeFirst();
+            for (Direction direction : Direction.values()) {
+                BlockPos candidate = current.relative(direction);
+                if (!visited.add(candidate)) continue;
+                if (!isAutocannonDrum(world.getBlockState(candidate))) continue;
+
+                BlockEntity candidateBe = world.getBlockEntity(candidate);
+                if (candidateBe == null) continue;
+                queue.addLast(candidate);
+
+                String candidateType = candidateBe.getPersistentData().getString(TAG_AMMO_TYPE);
+                double candidateAmmo = candidateBe.getPersistentData().getDouble(TAG_AMMO);
+                if (candidateType != null && !candidateType.isEmpty() && candidateAmmo > 0.0D) {
+                    feederBe.getPersistentData().putString(TAG_AMMO_TYPE, candidateType);
+                    feederBe.setChanged();
+                    return candidateType;
+                }
+            }
+        }
+        return "";
     }
 
     /**
@@ -150,7 +261,7 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
                 BlockPos np = p.relative(dir);
                 if (dist.containsKey(np)) continue;
 
-                if (world.getBlockState(np).getBlock() != CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) continue;
+                if (!isAutocannonDrum(world.getBlockState(np))) continue;
 
                 BlockEntity be = world.getBlockEntity(np);
                 if (be == null) continue;
@@ -205,7 +316,7 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
             if (!toType.isEmpty() && !ammoType.equals(toType)) continue;
 
             int toAmmo = (int) Math.floor(toBe.getPersistentData().getDouble(TAG_AMMO));
-            int space = cap - toAmmo;
+            int space = capacityForDrum(world, toPos, ammoType, cap) - toAmmo;
             if (space <= 0) continue;
 
             int move = Math.min(space, fromAmmo);
@@ -231,14 +342,16 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
 
         int feederAmmo = (int) Math.floor(feederBe.getPersistentData().getDouble(TAG_AMMO));
 
+        int feederCapacity = capacityForDrum(world, feederPos, ammoType, cap);
+
         // Clamp excess if any.
-        if (feederAmmo > cap) {
-            feederBe.getPersistentData().putDouble(TAG_AMMO, cap);
+        if (feederAmmo > feederCapacity) {
+            feederBe.getPersistentData().putDouble(TAG_AMMO, feederCapacity);
             feederBe.setChanged();
-            feederAmmo = cap;
+            feederAmmo = feederCapacity;
         }
 
-        int need = cap - feederAmmo;
+        int need = feederCapacity - feederAmmo;
         if (need <= 0) return;
 
         // Pull from nearest drums only (BFS), early-exit when filled.
@@ -254,7 +367,7 @@ public static void refillFeeder(LevelAccessor world, double x, double y, double 
                 BlockPos np = p.relative(dir);
                 if (!visited.add(np)) continue;
 
-                if (world.getBlockState(np).getBlock() != CrustyChunksModBlocks.AUTOCANNON_DRUM.get()) continue;
+                if (!isAutocannonDrum(world.getBlockState(np))) continue;
 
                 BlockEntity be = world.getBlockEntity(np);
                 if (be == null) continue;

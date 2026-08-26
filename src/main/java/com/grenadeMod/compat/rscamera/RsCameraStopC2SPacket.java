@@ -24,6 +24,8 @@ public class RsCameraStopC2SPacket {
 
             RsCameraViewState.Entry entry = RsCameraViewState.get(sp);
             if (entry != null) {
+                com.grenadeMod.compat.laserdesignator.LaserDesignationServerEvents.forceCameraDesignationLost(sp, true);
+
                 // Reset any camera-linked weapons back to neutral when the viewer exits.
                 try {
                     var lvl = sp.server.getLevel(entry.cameraDim());

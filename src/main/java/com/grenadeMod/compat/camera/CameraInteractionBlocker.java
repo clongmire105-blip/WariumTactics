@@ -1,6 +1,10 @@
 package com.grenadeMod.compat.camera;
 
 import com.grenadeMod.grenadeMod;
+import com.grenadeMod.compat.rscamera.CameraControlCardItem;
+import com.grenadeMod.compat.rscamera.RsCameraViewState;
+import com.grenadeMod.compat.tvmissile.TvMissileViewState;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
@@ -18,7 +22,11 @@ public final class CameraInteractionBlocker {
     private CameraInteractionBlocker() {}
 
     private static boolean viewing(Player player) {
-        return player != null && CameraViewState.isViewing(player);
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return false;
+        }
+        return RsCameraViewState.isViewing(serverPlayer)
+                || TvMissileViewState.get(serverPlayer) != null;
     }
 
     @SubscribeEvent
@@ -37,6 +45,13 @@ public final class CameraInteractionBlocker {
 
     @SubscribeEvent
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem e) {
+        // The control card's second use is the authoritative remote-camera exit path.
+        // Do not let the general camera interaction guard swallow it.
+        if (e.getEntity() instanceof ServerPlayer serverPlayer
+                && RsCameraViewState.isViewing(serverPlayer)
+                && e.getItemStack().getItem() instanceof CameraControlCardItem) {
+            return;
+        }
         if (viewing(e.getEntity())) {
             e.setCanceled(true);
         }

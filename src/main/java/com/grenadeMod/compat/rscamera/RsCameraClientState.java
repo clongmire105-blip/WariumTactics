@@ -1,11 +1,14 @@
 package com.grenadeMod.compat.rscamera;
 
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /** Client-only view state for the new RS camera system. */
 public final class RsCameraClientState {
@@ -20,6 +23,12 @@ public final class RsCameraClientState {
 
     // Stacked "night vision" mode (green TV shader + optional NV potion effect).
     private static boolean nightVisionEnabled;
+    private static boolean laserDesignatorCapability;
+    private static int laserFrequencyHz = com.grenadeMod.compat.laserdesignator.LaserFrequency.DEFAULT_HZ;
+    private static boolean cameraDesignationMode;
+    private static String cameraDesignationPointMode = "ANCHOR";
+    private static boolean cameraDesignationPointActive;
+    private static Vec3 cameraDesignationPoint = Vec3.ZERO;
 
     // Base orientation = camera block facing.
     //
@@ -38,6 +47,7 @@ public final class RsCameraClientState {
 
     // Previous camera entity to restore on exit.
     private static Entity prevCameraEntity;
+    private static CameraType prevCameraType;
 
     private RsCameraClientState() {}
 
@@ -90,7 +100,12 @@ public final class RsCameraClientState {
 
     public static boolean canUseNightVision() {
         RsCameraBlockEntity rbe = getCameraBlockEntity();
-        return viewing && rbe != null && rbe.hasNightVisionUpgrade();
+        return viewing && ((rbe != null && rbe.hasNightVisionUpgrade()) || nightVisionEnabled);
+    }
+
+    public static boolean canUseLaserDesignator() {
+        RsCameraBlockEntity rbe = getCameraBlockEntity();
+        return viewing && ((rbe != null && rbe.hasLaserDesignatorUpgrade()) || laserDesignatorCapability);
     }
 
     /** Back-compat alias for older callers. */
@@ -103,6 +118,40 @@ public final class RsCameraClientState {
         return canUseNightVision();
     }
 
+    public static boolean hasLaserDesignatorCapability() {
+        return canUseLaserDesignator();
+    }
+
+    public static boolean isCameraDesignationModeEnabled() {
+        return viewing && cameraDesignationMode && canUseLaserDesignator();
+    }
+
+    public static void setCameraDesignationMode(boolean enabled) {
+        cameraDesignationMode = enabled && viewing && canUseLaserDesignator();
+        if (!cameraDesignationMode) {
+            cameraDesignationPointActive = false;
+        }
+    }
+
+    public static String getCameraDesignationPointMode() {
+        return cameraDesignationPointMode;
+    }
+
+    public static boolean isCameraDesignationPointActive() {
+        return viewing && cameraDesignationPointActive;
+    }
+
+    public static Vec3 getCameraDesignationPoint() {
+        return cameraDesignationPoint;
+    }
+
+    public static void setCameraDesignationPointState(String mode, boolean active, Vec3 point) {
+        if (mode != null && !mode.isBlank()) {
+            cameraDesignationPointMode = mode;
+        }
+        cameraDesignationPointActive = active && point != null;
+        cameraDesignationPoint = point == null ? Vec3.ZERO : point;
+    }
 
     public static int getHudColorArgb() {
         return hudColorArgb;
@@ -139,6 +188,22 @@ public final class RsCameraClientState {
         if ((argb >>> 24) == 0) argb = (0xFF << 24) | (argb & 0x00FFFFFF);
         hudColorArgb = argb;
         hudEnabled = enabled;
+    }
+
+    public static void setUpgradeCapabilities(boolean laserDesignator) {
+        laserDesignatorCapability = laserDesignator;
+        if (!laserDesignatorCapability) {
+            cameraDesignationMode = false;
+            cameraDesignationPointActive = false;
+        }
+    }
+
+    public static int getLaserFrequencyHz() {
+        return laserFrequencyHz;
+    }
+
+    public static void setLaserFrequencyHz(int frequency) {
+        laserFrequencyHz = com.grenadeMod.compat.laserdesignator.LaserFrequency.sanitize(frequency);
     }
 
     public static void toggleZoom() {
@@ -187,6 +252,39 @@ public final class RsCameraClientState {
         pitchOffset = Mth.clamp(pitchOffset + pitchDeltaDeg, -90.0f, 90.0f);
     }
 
+    public static void trackAnchorPointFromWorldEye(Level level, Vec3 eye) {
+        if (!isCameraDesignationModeEnabled() || !isCameraDesignationPointActive()) return;
+        if (!"ANCHOR".equalsIgnoreCase(cameraDesignationPointMode)) return;
+        if (level == null || eye == null || cameraDesignationPoint == null) return;
+        if (!viewing) return;
+
+        BlockPos anchorPos = BlockPos.of(anchorPosLong);
+        BlockState state = level.getBlockState(anchorPos);
+        if (state == null || !state.hasProperty(RsCameraBlock.FACING)) return;
+        Direction facing = state.getValue(RsCameraBlock.FACING);
+
+        Vec3 toPoint = cameraDesignationPoint.subtract(eye);
+        if (toPoint.lengthSqr() < 1.0E-6D) return;
+        Vec3 target = toPoint.normalize();
+
+        Vec3 forward = normalizeOr(renderDirection(level, anchorPos,
+                new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ())),
+                new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ()));
+        Vec3 up = normalizeOr(renderDirection(level, anchorPos, new Vec3(0.0D, 1.0D, 0.0D)), new Vec3(0.0D, 1.0D, 0.0D));
+        Vec3 right = normalizeOr(forward.cross(up), fallbackRight(facing));
+        up = normalizeOr(right.cross(forward), up);
+
+        double f = target.dot(forward);
+        double r = target.dot(right);
+        double u = target.dot(up);
+        double horizontal = Math.sqrt(f * f + r * r);
+
+        float targetYawOffset = (float) Math.toDegrees(Math.atan2(r, f));
+        float targetPitchOffset = (float) Math.toDegrees(Math.atan2(u, horizontal));
+        yawOffset = Mth.clamp(Mth.wrapDegrees(targetYawOffset), -90.0F, 90.0F);
+        pitchOffset = Mth.clamp(targetPitchOffset, -90.0F, 90.0F);
+    }
+
     /**
      * Recompute base yaw/pitch while viewing.
      *
@@ -225,17 +323,8 @@ public final class RsCameraClientState {
             // Vanilla/non-mounted render path: resolve the CAMERA block's facing into world-render space.
             // This keeps a camera mounted on a moving VS ship correct when the local viewer is not going
             // through VS's mounted-camera wrapper.
-            net.minecraft.world.phys.Vec3 centerSY = net.minecraft.world.phys.Vec3.atCenterOf(anchorPos);
-            net.minecraft.world.phys.Vec3 fwdSY = centerSY.add(d.getStepX(), d.getStepY(), d.getStepZ());
-
-            net.minecraft.world.phys.Vec3 centerW = centerSY;
-            net.minecraft.world.phys.Vec3 fwdW = fwdSY;
-            if (net.minecraftforge.fml.ModList.get().isLoaded("valkyrienskies")) {
-                centerW = com.grenadeMod.compat.client.ValkyrienSkiesClientHelper.toWorldRenderCoordinates(level, centerSY);
-                fwdW = com.grenadeMod.compat.client.ValkyrienSkiesClientHelper.toWorldRenderCoordinates(level, fwdSY);
-            }
-
-            net.minecraft.world.phys.Vec3 v = fwdW.subtract(centerW);
+            net.minecraft.world.phys.Vec3 v = renderDirection(level, anchorPos,
+                    new net.minecraft.world.phys.Vec3(d.getStepX(), d.getStepY(), d.getStepZ()));
             double len2 = v.lengthSqr();
             if (Double.isFinite(len2) && len2 > 1.0e-8D) {
                 double horiz = Math.sqrt(v.x * v.x + v.z * v.z);
@@ -248,31 +337,51 @@ public final class RsCameraClientState {
         basePitch = Mth.clamp(newBasePitch, -89.0f, 89.0f);
     }
 
+    private static Vec3 renderDirection(net.minecraft.world.level.Level level, BlockPos anchorPos, Vec3 localDirection) {
+        if (level == null || anchorPos == null || localDirection == null) return localDirection;
+        try {
+            if (net.minecraftforge.fml.ModList.get().isLoaded("valkyrienskies")) {
+                Vec3 transformed = com.grenadeMod.compat.client.ValkyrienSkiesClientHelper.toWorldRenderDirection(level, anchorPos, localDirection);
+                if (transformed != null && transformed.lengthSqr() > 1.0E-8D) return transformed;
+            }
+        } catch (Throwable ignored) {
+        }
+        return localDirection;
+    }
+
+    private static Vec3 normalizeOr(Vec3 value, Vec3 fallback) {
+        if (value == null || value.lengthSqr() < 1.0E-8D) return fallback;
+        return value.normalize();
+    }
+
+    private static Vec3 fallbackRight(Direction facing) {
+        return switch (facing) {
+            case NORTH -> new Vec3(1.0D, 0.0D, 0.0D);
+            case SOUTH -> new Vec3(-1.0D, 0.0D, 0.0D);
+            case EAST -> new Vec3(0.0D, 0.0D, 1.0D);
+            case WEST -> new Vec3(0.0D, 0.0D, -1.0D);
+            default -> new Vec3(1.0D, 0.0D, 0.0D);
+        };
+    }
+
     private static boolean shouldUseCameraShipLocalAngles(net.minecraft.world.level.Level level, BlockPos anchorPos) {
         try {
             if (!net.minecraftforge.fml.ModList.get().isLoaded("valkyrienskies")) return false;
 
-            // Only use ship-local yaw/pitch when the CAMERA block itself is on a loaded VS ship.
-            if (com.grenadeMod.compat.client.ValkyrienSkiesClientHelper.getLoadedShipManagingPos(level, anchorPos) == null) {
-                return false;
-            }
-
-            // Critical rule: this decision must be based on the REMOTE CAMERA entity, not the local player.
-            // If the remote camera entity is mounted to its RS anchor seat, VS will consume its yaw/pitch
-            // in the camera ship's local frame and then apply the camera ship's transform. That is the only
-            // case where baseYaw should remain the block's raw FACING yaw.
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.level == null) return false;
-            Entity remoteCamera = cameraEntityId >= 0 ? mc.level.getEntity(cameraEntityId) : null;
-            return remoteCamera != null
-                    && com.grenadeMod.compat.ValkyrienSkiesHelper.getShipMountedToData(remoteCamera, null) != null;
+            // A camera block on a loaded ship always has a ship-local yaw basis. Do not
+            // decide this from a transient remote-camera mount query: that query can
+            // alternate around VS setup frames, causing the view to flip between local
+            // and world yaw every rendered frame.
+            return com.grenadeMod.compat.client.ValkyrienSkiesClientHelper
+                    .getLoadedShipManagingPos(level, anchorPos) != null;
         } catch (Throwable ignored) {
             return false;
         }
     }
 
     /** Called client-side when the server authoritatively starts viewing. */
-    public static void startViewing(BlockPos anchorPos, int camEntityId, BlockPos controlPos, int hudArgb, boolean hudEnabled, boolean nightVision) {
+    public static void startViewing(BlockPos anchorPos, int camEntityId, BlockPos controlPos, int hudArgb, boolean hudEnabled, boolean nightVision,
+                                    boolean laserDesignator, int laserFrequency) {
         Minecraft mc = Minecraft.getInstance();
 
         // Save the real pre-RS camera BEFORE enabling viewing.
@@ -281,6 +390,10 @@ public final class RsCameraClientState {
         // Then stopViewing() restores the wrong entity and the player camera remains broken after exit.
         if (!viewing) {
             prevCameraEntity = mc == null ? null : mc.getCameraEntity();
+            prevCameraType = mc == null ? null : mc.options.getCameraType();
+        }
+        if (mc != null) {
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
 
         viewing = true;
@@ -290,11 +403,17 @@ public final class RsCameraClientState {
         controlPosLong = controlPos == null ? 0L : controlPos.asLong();
 
         setHudConfig(hudArgb, hudEnabled);
+        setUpgradeCapabilities(laserDesignator);
+        setLaserFrequencyHz(laserFrequency);
         setNightVisionEnabled(nightVision);
 
         yawOffset = 0f;
         pitchOffset = 0f;
         zoomed = false;
+        cameraDesignationMode = false;
+        cameraDesignationPointMode = "ANCHOR";
+        cameraDesignationPointActive = false;
+        cameraDesignationPoint = Vec3.ZERO;
 
         baseYaw = 0f;
         basePitch = 0f;
@@ -306,21 +425,46 @@ public final class RsCameraClientState {
     /** Called client-side when the server authoritatively stops viewing. */
     public static void stopViewing() {
         Minecraft mc = Minecraft.getInstance();
-        final int oldCameraEntityId = cameraEntityId;
-        Entity restoreTarget = prevCameraEntity;
-
-        // IMPORTANT: capture enough information to recognize the RS camera before clearing cameraEntityId.
-        // The remote entity can be discarded/dismounted during stop, so compare by id instead of relying
-        // only on object identity.
-        if (restoreTarget != null && oldCameraEntityId >= 0 && restoreTarget.getId() == oldCameraEntityId) {
-            restoreTarget = null;
-        }
-        if (restoreTarget != null && restoreTarget.isRemoved()) {
-            restoreTarget = null;
-        }
 
         // Disable all RS overrides BEFORE calling Minecraft#setCameraEntity(...).
         // RsCameraPreventCameraResetMixin blocks non-RS camera changes while viewing is true.
+        clearLocalStateOnly();
+
+        // Normal RS camera exit should always return control to the local player. This is also safer
+        // across disconnect/rejoin because prevCameraEntity may point at an entity from an old ClientLevel.
+        if (mc != null && mc.player != null) {
+            mc.setCameraEntity(mc.player);
+        }
+        if (mc != null && prevCameraType != null) {
+            mc.options.setCameraType(prevCameraType);
+        }
+        prevCameraEntity = null;
+        prevCameraType = null;
+    }
+
+    /**
+     * Hard client-only cleanup used during disconnect, world unload, or login recovery.
+     * It intentionally does not rely on any old-world entity reference.
+     */
+    public static void forceResetForDisconnectOrWorldChange() {
+        Minecraft mc = Minecraft.getInstance();
+        clearLocalStateOnly();
+        prevCameraEntity = null;
+        if (mc != null && prevCameraType != null) {
+            try {
+                mc.options.setCameraType(prevCameraType);
+            } catch (Throwable ignored) {}
+        }
+        prevCameraType = null;
+        if (mc != null && mc.player != null) {
+            try {
+                mc.setCameraEntity(mc.player);
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private static void clearLocalStateOnly() {
+        com.grenadeMod.compat.laserdesignator.FriendlyPaintClientState.clearRemote();
         viewing = false;
         anchorPosLong = 0L;
         cameraEntityId = -1;
@@ -335,17 +479,11 @@ public final class RsCameraClientState {
         hudColorArgb = RsCameraHudDefaults.DEFAULT_HUD_COLOR;
         hudEnabled = true;
         nightVisionEnabled = false;
-
-        // Restore the pre-RS camera when valid; otherwise hard-fallback to the player.
-        // For normal gameplay the correct target is the player, especially when exiting while seated.
-        if (mc != null) {
-            if (restoreTarget == null) {
-                restoreTarget = mc.player;
-            }
-            if (restoreTarget != null) {
-                mc.setCameraEntity(restoreTarget);
-            }
-        }
-        prevCameraEntity = null;
+        laserDesignatorCapability = false;
+        laserFrequencyHz = com.grenadeMod.compat.laserdesignator.LaserFrequency.DEFAULT_HZ;
+        cameraDesignationMode = false;
+        cameraDesignationPointMode = "ANCHOR";
+        cameraDesignationPointActive = false;
+        cameraDesignationPoint = Vec3.ZERO;
     }
 }

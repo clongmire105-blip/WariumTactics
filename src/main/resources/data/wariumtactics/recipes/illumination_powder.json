@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:glowstone_dust" },
+    { "item": "minecraft:gunpowder" },
+    { "item": "crusty_chunks:phosphorus_dust" }
+  ],
+  "result": {
+    "item": "wariumtactics:illumination_powder",
+    "count": 2
+  }
+}

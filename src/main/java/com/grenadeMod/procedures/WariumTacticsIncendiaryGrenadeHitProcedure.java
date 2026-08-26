@@ -36,7 +36,7 @@ public class WariumTacticsIncendiaryGrenadeHitProcedure {
 
         // Base Warium plays these two sounds at the impact location:
         playSound(world, x, y, z, "crusty_chunks:smallexplosion", 10.0F, 1.0F);
-        playSound(world, x, y, z, "crusty_chunks:explosion_distant", 40.0F, 1.0F);
+        playSound(world, x, y, z, "crusty_chunks:explosionsmallfar", 40.0F, 1.0F);
     }
 
     private static void playSound(LevelAccessor world, double x, double y, double z, String soundId, float volume, float pitch) {

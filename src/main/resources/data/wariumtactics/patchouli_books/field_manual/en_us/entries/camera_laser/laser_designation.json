@@ -1,0 +1,39 @@
+{
+  "name": "Laser Designation",
+  "icon": "wariumtactics:laser_designator_scope",
+  "category": "wariumtactics:camera_laser",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:laser_designator_scope",
+      "title": "SOFLAM",
+      "text": "The SOFLAM is a handheld TV sight and laser designator. While aiming, its readout shows the reticle's world coordinates and distance. Left-click to mark the visible point under the reticle for compatible laser-guided weapons; left-click again to abort."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:laser_designator_scope",
+      "text": "Line of sight matters: solid cover blocks the paint. A lost or aborted paint starts the normal cooldown, while creative-mode players are exempt. Shift-use the SOFLAM to set its positive FM frequency; the saved frequency appears in its tooltip."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Camera Designation",
+      "text": "With the Laser Designator upgrade installed, enter RS camera view and enable designation mode with the configured key. The HUD reports LTD status, target range, mode, and cooldown."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Designation Modes",
+      "text": "$(thing)ANCHOR$() locks a fixed point where the rangefinder/crosshair is aimed. The camera tries to keep it in sight until line of sight or gimbal limits break.$(br2)$(thing)FOLLOW$() continuously updates from the rangefinder hit.$(br2)$(thing)SLAVE$() acquires a friendly SOFLAM paint."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Buddy Lasing",
+      "text": "Set the SOFLAM and laser-equipped RS camera to the same FM frequency. The camera operator can then see the infantry paint, select SLAVE mode, place the reticle over its TARGET marker, and confirm. Linked laser-guided ordnance follows that live paint. Different frequencies cannot share paints."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Counterplay",
+      "text": "Smoke countermeasures can break active designation on VS vehicles. Painting a vehicle can warn pilots through compatible warning HUDs. If a lock feels unreliable, check line of sight, range, and whether the reticle is actually hitting ship blocks."
+    }
+  ]
+}

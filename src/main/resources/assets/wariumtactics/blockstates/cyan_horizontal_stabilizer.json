@@ -1,0 +1,19 @@
+{
+    "variants":  {
+                     "facing=north":  {
+                                          "model":  "wariumtactics:block/cyan_horizontal_stabilizer"
+                                      },
+                     "facing=east":  {
+                                         "model":  "wariumtactics:block/cyan_horizontal_stabilizer",
+                                         "y":  90
+                                     },
+                     "facing=south":  {
+                                          "model":  "wariumtactics:block/cyan_horizontal_stabilizer",
+                                          "y":  180
+                                      },
+                     "facing=west":  {
+                                         "model":  "wariumtactics:block/cyan_horizontal_stabilizer",
+                                         "y":  270
+                                     }
+                 }
+}

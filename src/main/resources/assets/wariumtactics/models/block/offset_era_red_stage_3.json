@@ -1,0 +1,8 @@
+﻿{
+    "parent":  "crusty_chunks:custom/offsetera3",
+    "textures":  {
+                     "2":  "wariumtactics:block/red_offseteratiles",
+                     "particle":  "wariumtactics:block/red_offseteratiles"
+                 },
+    "render_type":  "solid"
+}

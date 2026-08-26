@@ -1,0 +1,24 @@
+{
+    "name":  "Small Arms",
+    "icon":  "wariumtactics:ks23",
+    "category":  "wariumtactics:weapons",
+    "sortnum":  0,
+    "pages":  [
+                  {
+                      "type":  "patchouli:spotlight",
+                      "item":  "wariumtactics:ks23",
+                      "title":  "Combat Shotgun",
+                      "text":  "The Combat Shotgun is a large-bore weapon using 4-gauge shells. It supports multiple ammunition types for close assault, armor pressure, utility, and area effects."
+                  },
+                  {
+                      "type":  "patchouli:text",
+                      "title":  "4-Gauge Shells",
+                      "text":  "$(item)Buckshot$() is general close-range damage.$(br)$(item)Flechette$() trades spread behavior for penetration-style utility.$(br)$(item)Barracuda Slug$() is a heavy single projectile.$(br)$(item)Zvezda$() is the specialty shell.$(br)$(item)Empty Shell$() is a crafting component."
+                  },
+                  {
+                      "type":  "patchouli:crafting",
+                      "recipe":  "wariumtactics:ks23",
+                      "text":  "Use the Warium Tactics reload keybind where applicable. Ammo recipes are also available in JEI if installed."
+                  }
+              ]
+}

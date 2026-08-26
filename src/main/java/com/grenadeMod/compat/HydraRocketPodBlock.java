@@ -98,7 +98,7 @@ public class HydraRocketPodBlock extends Block implements EntityBlock {
             }
             HydraRocketPodBlockEntity.FireMode mode = pod.cycleFireMode();
             level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.8F, 1.0F);
-            player.displayClientMessage(Component.literal("Hydra fire mode: " + mode.getDisplayName())
+            player.displayClientMessage(Component.literal("Mosquito fire mode: " + mode.getDisplayName())
                     .withStyle(ChatFormatting.AQUA), true);
             return InteractionResult.CONSUME;
         }
@@ -177,7 +177,7 @@ public class HydraRocketPodBlock extends Block implements EntityBlock {
             pod.setRedstonePowered(true);
             HydraRocketPodBlockEntity.FireResult result = pod.beginFiringSequence(level, pos, state);
             if (result == HydraRocketPodBlockEntity.FireResult.MISSING_CHAMBERS) {
-                HydraRocketPodBlockEntity.notifyNearbyPlayers(level, pos, Component.literal("Unable to fire. Need two hydra chambers behind the pod").withStyle(ChatFormatting.RED));
+                HydraRocketPodBlockEntity.notifyNearbyPlayers(level, pos, Component.literal("Unable to fire. Need one Mosquito chamber behind the pod").withStyle(ChatFormatting.RED));
             }
         } else if (!isPoweredNow && pod.isRedstonePowered()) {
             pod.setRedstonePowered(false);

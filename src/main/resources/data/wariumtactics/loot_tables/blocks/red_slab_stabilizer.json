@@ -1,0 +1,33 @@
+{
+    "type":  "minecraft:block",
+    "random_sequence":  "wariumtactics:blocks/red_slab_stabilizer",
+    "pools":  [
+                  {
+                      "rolls":  1,
+                      "entries":  [
+                                      {
+                                          "type":  "minecraft:item",
+                                          "name":  "wariumtactics:red_slab_stabilizer",
+                                          "functions":  [
+                                                            {
+                                                                "conditions":  [
+                                                                                   {
+                                                                                       "condition":  "minecraft:block_state_property",
+                                                                                       "block":  "wariumtactics:red_slab_stabilizer",
+                                                                                       "properties":  {
+                                                                                                          "type":  "double"
+                                                                                                      }
+                                                                                   }
+                                                                               ],
+                                                                "count":  2,
+                                                                "function":  "minecraft:set_count"
+                                                            },
+                                                            {
+                                                                "function":  "minecraft:explosion_decay"
+                                                            }
+                                                        ]
+                                      }
+                                  ]
+                  }
+              ]
+}

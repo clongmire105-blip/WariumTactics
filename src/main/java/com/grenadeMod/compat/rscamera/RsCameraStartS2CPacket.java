@@ -14,23 +14,31 @@ public class RsCameraStartS2CPacket {
     public final int hudColorArgb;
     public final boolean hudEnabled;
     public final boolean nightVision;
+    public final boolean laserDesignator;
+    public final int laserFrequency;
 
-    public RsCameraStartS2CPacket(int cameraEntityId, BlockPos anchorPos, BlockPos controlPos, int hudColorArgb, boolean hudEnabled, boolean nightVision) {
+    public RsCameraStartS2CPacket(int cameraEntityId, BlockPos anchorPos, BlockPos controlPos, int hudColorArgb, boolean hudEnabled, boolean nightVision,
+                                  boolean laserDesignator, int laserFrequency) {
         this.cameraEntityId = cameraEntityId;
         this.anchorPos = anchorPos == null ? 0L : anchorPos.asLong();
         this.controlPos = controlPos == null ? 0L : controlPos.asLong();
         this.hudColorArgb = hudColorArgb;
         this.hudEnabled = hudEnabled;
         this.nightVision = nightVision;
+        this.laserDesignator = laserDesignator;
+        this.laserFrequency = laserFrequency;
     }
 
-    public RsCameraStartS2CPacket(int cameraEntityId, long anchorPos, long controlPos, int hudColorArgb, boolean hudEnabled, boolean nightVision) {
+    public RsCameraStartS2CPacket(int cameraEntityId, long anchorPos, long controlPos, int hudColorArgb, boolean hudEnabled, boolean nightVision,
+                                  boolean laserDesignator, int laserFrequency) {
         this.cameraEntityId = cameraEntityId;
         this.anchorPos = anchorPos;
         this.controlPos = controlPos;
         this.hudColorArgb = hudColorArgb;
         this.hudEnabled = hudEnabled;
         this.nightVision = nightVision;
+        this.laserDesignator = laserDesignator;
+        this.laserFrequency = laserFrequency;
     }
 
     public static void encode(RsCameraStartS2CPacket msg, FriendlyByteBuf buf) {
@@ -40,6 +48,8 @@ public class RsCameraStartS2CPacket {
         buf.writeInt(msg.hudColorArgb);
         buf.writeBoolean(msg.hudEnabled);
         buf.writeBoolean(msg.nightVision);
+        buf.writeBoolean(msg.laserDesignator);
+        buf.writeVarInt(msg.laserFrequency);
     }
 
     public static RsCameraStartS2CPacket decode(FriendlyByteBuf buf) {
@@ -49,7 +59,9 @@ public class RsCameraStartS2CPacket {
                 buf.readLong(),
                 buf.readInt(),
                 buf.readBoolean(),
-                buf.readBoolean()
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readVarInt()
         );
     }
 
@@ -63,7 +75,9 @@ public class RsCameraStartS2CPacket {
                             BlockPos.of(msg.controlPos),
                             msg.hudColorArgb,
                             msg.hudEnabled,
-                            msg.nightVision
+                            msg.nightVision,
+                            msg.laserDesignator,
+                            msg.laserFrequency
                     );
                 }));
         ctx.get().setPacketHandled(true);

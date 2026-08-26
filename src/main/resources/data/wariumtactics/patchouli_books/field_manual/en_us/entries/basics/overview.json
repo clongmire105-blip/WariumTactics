@@ -1,0 +1,24 @@
+{
+  "name": "What This Mod Adds",
+  "icon": "wariumtactics:laser_designator_scope",
+  "category": "wariumtactics:basics",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Warium Tactics",
+      "text": "$(wt) expands Warium and WariumVS with vehicle combat tools: remote cameras, laser designation, TV-guided ordnance, heavier warheads, better grenades, mines, support equipment, and field gear.$(br2)Most systems are meant to be used from or against VS vehicles."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Core Loop",
+      "text": "Build or crew a vehicle, add sensors or cameras, link controls with WariumVS tools, then combine weapons and support systems for the mission.$(br2)Examples: designate a target for laser-guided missiles, fly a TV ordnance camera to impact, defend a vehicle with mines and ERA, or illuminate an area with star shells."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:camera_control_card",
+      "title": "Important Habit",
+      "text": "Many vehicle systems rely on linking or a held control item. Keep a Camera Control Card and the relevant WariumVS tools nearby when configuring cameras, controls, or remote systems."
+    }
+  ]
+}

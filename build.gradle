@@ -128,8 +128,11 @@ dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
     // Warium ecosystem & physics stack (kept on Maven for stable dev/userdev resolution)
-    implementation "maven.modrinth:warium:1.2.7"
+    implementation fg.deobf(files("libs/Warium ${warium_version}.jar"))
     implementation "maven.modrinth:valkyrien-warium:0.3.1"
+    // The published 0.3.1 compile artifact predates EncasedRotorshaftBlock.
+    // Compile against the newer local API without packaging another WariumVS copy.
+    compileOnly fg.deobf(files("libs/WariumVS 1.0.1.jar"))
 
     // VS2 (Forge)
     implementation("org.valkyrienskies.core:api:${vs_core_version}") { transitive = false
@@ -159,6 +162,9 @@ dependencies {
     // Mixin (used only for targeted integration with Warium internals)
     compileOnly "org.spongepowered:mixin:0.8.5"
     annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+    // Supplied at runtime by the VS stack; needed here for the Operation parameter
+    // when bypassing VS's mounted-camera WrapOperation during TV ordnance view.
+    compileOnly "io.github.llamalad7:mixinextras-neoforge:0.5.3"
 
     // Local jars used directly by this project.
     // Warium API is a hard dependency for mine-cluster integration; use the newest warium-api-*.jar found in /libs.

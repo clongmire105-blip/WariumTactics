@@ -15,6 +15,7 @@ public class FuelClientState {
 
     // fluid display name -> (amount, capacity)
     public static Map<String, long[]> lastSummary = new LinkedHashMap<>();
+    public static long totalCapacityAll = 0L;
 
     // External (drop) tank aggregate (if any)
     // externalFluidId is a registry id string (e.g. "crusty_chunks:kerosene") or "empty".
@@ -22,14 +23,18 @@ public class FuelClientState {
     public static long externalAmount = 0L;
     public static long externalCapacity = 0L;
 
+    public static String transponderCode = "";
+
     public static long lastUpdateGameTime = 0;
 
     public static void clear() {
         lastControlPos = null;
         lastSummary.clear();
+        totalCapacityAll = 0L;
         externalFluidId = null;
         externalAmount = 0L;
         externalCapacity = 0L;
+        transponderCode = "";
         lastUpdateGameTime = 0;
     }
 }

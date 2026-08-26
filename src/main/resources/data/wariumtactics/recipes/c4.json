@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RDR",
+    "DTD",
+    "RDR"
+  ],
+  "key": {
+    "R": { "item": "minecraft:redstone" },
+    "D": { "item": "crusty_chunks:volatile_dust" },
+    "T": { "item": "crusty_chunks:tech_component" }
+  },
+  "result": { "item": "wariumtactics:c4", "count": 1 }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "Heavy Warheads",
+  "icon": "wariumtactics:ordinance_heavy_strike_warhead",
+  "category": "wariumtactics:ordnance",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:ordinance_heavy_strike_warhead",
+      "title": "Strike Warhead",
+      "text": "The Ordinance Strike Nose Warhead adds a heavier impact option for compatible ordnance bodies. Use it when the target is armored, hardened, or worth a larger blast."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:ordinance_mine_cluster_warhead",
+      "title": "Mine Cluster",
+      "text": "The Mine Cluster Warhead scatters a cluster-of-mines payload. It is best used for area denial, road interdiction, and punishing predictable movement."
+    }
+  ]
+}

@@ -9,112 +9,123 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
-/**
- * Simple hex color input for per-vehicle HUD tint.
- *
- * Usage:
- *  - Right-click valkyrien_warium:vehicle_control_node with valkyrien_warium:control_shifter.
- *  - Enter #RRGGBB or RRGGBB (also accepts AARRGGBB).
- */
+import java.util.List;
+
+/** Per-vehicle pilot HUD appearance and feature configuration. */
 public class HudColorScreen extends Screen {
+    private static final int PANEL_WIDTH = 360;
+    private static final int PANEL_HEIGHT = 278;
+
+    private static final List<FeatureToggle> FEATURES = List.of(
+            new FeatureToggle("Compass", HudFeatureConfig.COMPASS),
+            new FeatureToggle("Coordinates", HudFeatureConfig.COORDINATES),
+            new FeatureToggle("Pitch / Roll", HudFeatureConfig.ATTITUDE),
+            new FeatureToggle("Speed", HudFeatureConfig.SPEED),
+            new FeatureToggle("Transponder", HudFeatureConfig.TRANSPONDER),
+            new FeatureToggle("Fuel", HudFeatureConfig.FUEL),
+            new FeatureToggle("Weapons", HudFeatureConfig.WEAPONS),
+            new FeatureToggle("Radar", HudFeatureConfig.RADAR),
+            new FeatureToggle("Missile Warning", HudFeatureConfig.MISSILE_WARNING),
+            new FeatureToggle("CCIP / Reticle", HudFeatureConfig.RETICLE),
+            new FeatureToggle("Turret Direction", HudFeatureConfig.TURRET_INDICATOR)
+    );
 
     private final BlockPos controlPos;
     private EditBox input;
-    private Button done;
     private Button hudEnabledToggle;
-
-    private int parsedColor = 0xFF55FF55; // fallback
+    private int parsedColor = 0xFF55FF55;
+    private int featureMask = HudFeatureConfig.ALL;
     private boolean valid = true;
     private boolean hudEnabled = true;
 
     public HudColorScreen(BlockPos controlPos) {
-        super(Component.literal("HUD Color"));
+        super(Component.literal("Pilot HUD Configuration"));
         this.controlPos = controlPos;
     }
 
     @Override
     protected void init() {
         super.init();
-
-        int w = this.width;
-        int h = this.height;
-
-        // Prefill with existing color (if present)
         String prefill = "#55FF55";
         try {
-            var mc = Minecraft.getInstance();
-            if (mc.level != null) {
-                var be = mc.level.getBlockEntity(controlPos);
-                if (be != null) {
-                    if (be.getPersistentData().contains("HudColor")) {
-                        int argb = be.getPersistentData().getInt("HudColor");
-                        prefill = String.format("#%06X", (argb & 0x00FFFFFF));
-                    }
-                    if (be.getPersistentData().contains("HudEnabled")) {
-                        hudEnabled = be.getPersistentData().getBoolean("HudEnabled");
-                    }
+            var level = Minecraft.getInstance().level;
+            var be = level == null ? null : level.getBlockEntity(controlPos);
+            if (be != null) {
+                var tag = be.getPersistentData();
+                if (tag.contains("HudColor")) {
+                    prefill = String.format("#%06X", tag.getInt("HudColor") & 0x00FFFFFF);
                 }
+                hudEnabled = !tag.contains("HudEnabled") || tag.getBoolean("HudEnabled");
+                featureMask = tag.contains("HudFeatureMask")
+                        ? HudFeatureConfig.sanitize(tag.getInt("HudFeatureMask"))
+                        : HudFeatureConfig.ALL;
             }
         } catch (Throwable ignored) {
         }
 
-        int boxW = 140;
-        int boxH = 20;
-        int x = (w - boxW) / 2;
-        int y = (h / 2) - 10;
+        int px = (width - PANEL_WIDTH) / 2;
+        int py = (height - PANEL_HEIGHT) / 2;
 
-        this.input = new EditBox(this.font, x, y, boxW, boxH, Component.literal("#RRGGBB"));
-        this.input.setValue(prefill);
-        this.input.setMaxLength(9); // # + 8
-        this.input.setFilter(s -> s.matches("[#0-9a-fA-F]*"));
-        this.addRenderableWidget(this.input);
+        input = new EditBox(font, px + 104, py + 37, 145, 20, Component.literal("#RRGGBB"));
+        input.setValue(prefill);
+        input.setMaxLength(9);
+        input.setFilter(s -> s.matches("[#0-9a-fA-F]*"));
+        addRenderableWidget(input);
 
-        int btnW = 70;
-        this.done = Button.builder(Component.translatable("gui.done"), b -> {
-            trySend();
-        }).bounds((w / 2) - btnW - 5, y + 52, btnW, 20).build();
-        this.addRenderableWidget(this.done);
+        hudEnabledToggle = addRenderableWidget(Button.builder(hudEnabledLabel(), button -> {
+            hudEnabled = !hudEnabled;
+            button.setMessage(hudEnabledLabel());
+        }).bounds(px + 255, py + 37, 95, 20).build());
 
-        this.addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> this.onClose())
-                .bounds((w / 2) + 5, y + 52, btnW, 20).build());
+        int startY = py + 80;
+        for (int i = 0; i < FEATURES.size(); i++) {
+            FeatureToggle feature = FEATURES.get(i);
+            int column = i % 2;
+            int row = i / 2;
+            addRenderableWidget(Button.builder(featureLabel(feature), button -> {
+                featureMask ^= feature.bit();
+                button.setMessage(featureLabel(feature));
+            }).bounds(px + 10 + (column * 172), startY + (row * 25), 166, 20).build());
+        }
 
-        this.hudEnabledToggle = this.addRenderableWidget(Button.builder(hudEnabledLabel(), b -> {
-            this.hudEnabled = !this.hudEnabled;
-            this.hudEnabledToggle.setMessage(hudEnabledLabel());
-        }).bounds((w / 2) - 75, y + 28, 150, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), button -> trySend())
+                .bounds(px + 101, py + 246, 74, 20).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), button -> onClose())
+                .bounds(px + 185, py + 246, 74, 20).build());
 
-        this.setFocused(this.input);
-
-        // Initial parse
+        setFocused(input);
         updateParse();
     }
 
+    private Component featureLabel(FeatureToggle feature) {
+        boolean enabled = (featureMask & feature.bit()) != 0;
+        return Component.literal(feature.name() + ": " + (enabled ? "ON" : "OFF"));
+    }
+
+    private Component hudEnabledLabel() {
+        return Component.literal("HUD: " + (hudEnabled ? "ON" : "OFF"));
+    }
+
     private void updateParse() {
-        String s = this.input.getValue();
-        int c = parseHexColor(s);
-        if (c == -1) {
-            valid = false;
-            return;
-        }
-        valid = true;
-        parsedColor = c;
+        int color = parseHexColor(input.getValue());
+        valid = color != -1;
+        if (valid) parsedColor = color;
     }
 
     private void trySend() {
         updateParse();
         if (!valid) return;
-        ModNetworking.INSTANCE.sendToServer(new SetHudColorC2SPacket(controlPos, parsedColor, hudEnabled));
-        this.onClose();
+        ModNetworking.INSTANCE.sendToServer(
+                new SetHudColorC2SPacket(controlPos, parsedColor, hudEnabled, featureMask));
+        onClose();
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // ESC
         if (keyCode == 256) {
-            this.onClose();
+            onClose();
             return true;
         }
-        // ENTER
         if (keyCode == 257 || keyCode == 335) {
             trySend();
             return true;
@@ -124,74 +135,45 @@ public class HudColorScreen extends Screen {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        boolean r = super.charTyped(codePoint, modifiers);
+        boolean result = super.charTyped(codePoint, modifiers);
         updateParse();
-        return r;
+        return result;
     }
 
     @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(gg);
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBackground(graphics);
+        int px = (width - PANEL_WIDTH) / 2;
+        int py = (height - PANEL_HEIGHT) / 2;
+        graphics.fill(px, py, px + PANEL_WIDTH, py + PANEL_HEIGHT, 0xE6101113);
+        graphics.renderOutline(px, py, PANEL_WIDTH, PANEL_HEIGHT, 0xFF687078);
 
-        int w = this.width;
-        int h = this.height;
-
-        // Panel
-        int pw = 260;
-        int ph = 146;
-        int px = (w - pw) / 2;
-        int py = (h - ph) / 2 - 10;
-        gg.fill(px, py, px + pw, py + ph, 0xCC000000);
-        gg.renderOutline(px, py, pw, ph, 0xFF404040);
-
-        // Title + instructions
-        gg.drawString(this.font, this.title, px + 10, py + 10, 0xFFFFFFFF, false);
-        gg.drawString(this.font, Component.literal("Enter hex: #RRGGBB (or AARRGGBB)"), px + 10, py + 26, 0xFFB0B0B0, false);
-
-        // Preview swatch
-        int swatchX = px + 10;
-        int swatchY = py + 48;
-        gg.fill(swatchX, swatchY, swatchX + 40, swatchY + 16, valid ? parsedColor : 0xFFAA2222);
-        gg.renderOutline(swatchX, swatchY, 40, 16, 0xFF202020);
-
-        // Sample text
-        gg.drawString(this.font, Component.literal("HUD SAMPLE"), swatchX + 50, swatchY + 4, valid ? parsedColor : 0xFFFF5555, true);
-
-        gg.drawString(this.font, Component.literal("HUD enabled:"), px + 10, py + 74, 0xFFB0B0B0, false);
-
-        // Error
+        graphics.drawString(font, title, px + 10, py + 10, 0xFFFFFFFF, false);
+        graphics.drawString(font, "HUD color", px + 10, py + 43, 0xFFC5C8CC, false);
+        graphics.fill(px + 70, py + 39, px + 94, py + 55, valid ? parsedColor : 0xFFAA2222);
+        graphics.renderOutline(px + 70, py + 39, 24, 16, 0xFF303438);
+        graphics.drawString(font, "Visible elements", px + 10, py + 66, 0xFFC5C8CC, false);
         if (!valid) {
-            gg.drawString(this.font, Component.literal("Invalid color. Example: #55FF55"), px + 10, py + 92, 0xFFFF5555, false);
+            graphics.drawString(font, "Use #RRGGBB or #AARRGGBB", px + 104, py + 60, 0xFFFF5555, false);
         }
-
-        super.render(gg, mouseX, mouseY, partialTick);
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    private Component hudEnabledLabel() {
-        return Component.literal("HUD: " + (hudEnabled ? "ON" : "OFF"));
-    }
-
-    /**
-     * @return ARGB int, or -1 if invalid.
-     */
-    private static int parseHexColor(String s) {
-        if (s == null) return -1;
-        String t = s.trim();
-        if (t.startsWith("#")) t = t.substring(1);
-
-        if (t.length() != 6 && t.length() != 8) return -1;
-
+    private static int parseHexColor(String value) {
+        if (value == null) return -1;
+        String text = value.trim();
+        if (text.startsWith("#")) text = text.substring(1);
+        if (text.length() != 6 && text.length() != 8) return -1;
         try {
-            long v = Long.parseLong(t, 16);
-            if (t.length() == 6) {
-                // RRGGBB
-                return (0xFF << 24) | (int) (v & 0xFFFFFF);
-            } else {
-                // AARRGGBB
-                return (int) (v & 0xFFFFFFFFL);
-            }
-        } catch (NumberFormatException e) {
+            long parsed = Long.parseLong(text, 16);
+            return text.length() == 6
+                    ? 0xFF000000 | (int) (parsed & 0xFFFFFF)
+                    : (int) parsed;
+        } catch (NumberFormatException ignored) {
             return -1;
         }
+    }
+
+    private record FeatureToggle(String name, int bit) {
     }
 }

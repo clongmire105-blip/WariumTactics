@@ -1,3 +1,8 @@
 {
-  "parent": "crusty_chunks:block/ordinance_cluster_warhead"
+  "parent": "crusty_chunks:block/ordinance_cluster_warhead",
+  "textures": {
+    "all": "wariumtactics:block/ordinance_cluster_mine_warhead",
+    "0": "wariumtactics:block/ordinance_cluster_mine_warhead",
+    "particle": "wariumtactics:block/ordinance_cluster_mine_warhead"
+  }
 }

@@ -1,5 +1,6 @@
 package com.grenadeMod.compat.weapon;
 
+import com.grenadeMod.compat.laserdesignator.LaserTargetHudSnapshot;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -12,19 +13,45 @@ public class WeaponHudS2CPacket {
     private final int channel;
     private final List<String> lines;
     private final int radarTargets;
+    private final boolean laserStrikeCapable;
+    private final List<LaserTargetHudSnapshot> laserTargets;
+    private final float turretAngleDegrees;
 
     public WeaponHudS2CPacket(net.minecraft.core.BlockPos controlPos, int channel, int radarTargets, List<String> lines) {
-        this.controlPos = controlPos == null ? 0L : controlPos.asLong();
-        this.channel = channel;
-        this.radarTargets = Math.max(0, radarTargets);
-        this.lines = new ArrayList<>(lines);
+        this(controlPos, channel, radarTargets, lines, false, List.of(), Float.NaN);
+    }
+
+    public WeaponHudS2CPacket(net.minecraft.core.BlockPos controlPos, int channel, int radarTargets, List<String> lines,
+                             boolean laserStrikeCapable, List<LaserTargetHudSnapshot> laserTargets) {
+        this(controlPos, channel, radarTargets, lines, laserStrikeCapable, laserTargets, Float.NaN);
+    }
+
+    public WeaponHudS2CPacket(net.minecraft.core.BlockPos controlPos, int channel, int radarTargets, List<String> lines,
+                             boolean laserStrikeCapable, List<LaserTargetHudSnapshot> laserTargets,
+                             float turretAngleDegrees) {
+        this(controlPos == null ? 0L : controlPos.asLong(), channel, radarTargets, lines,
+                laserStrikeCapable, laserTargets, turretAngleDegrees);
     }
 
     public WeaponHudS2CPacket(long controlPos, int channel, int radarTargets, List<String> lines) {
+        this(controlPos, channel, radarTargets, lines, false, List.of(), Float.NaN);
+    }
+
+    public WeaponHudS2CPacket(long controlPos, int channel, int radarTargets, List<String> lines,
+                             boolean laserStrikeCapable, List<LaserTargetHudSnapshot> laserTargets) {
+        this(controlPos, channel, radarTargets, lines, laserStrikeCapable, laserTargets, Float.NaN);
+    }
+
+    public WeaponHudS2CPacket(long controlPos, int channel, int radarTargets, List<String> lines,
+                             boolean laserStrikeCapable, List<LaserTargetHudSnapshot> laserTargets,
+                             float turretAngleDegrees) {
         this.controlPos = controlPos;
         this.channel = channel;
         this.radarTargets = Math.max(0, radarTargets);
-        this.lines = new ArrayList<>(lines);
+        this.lines = new ArrayList<>(lines == null ? List.of() : lines);
+        this.laserStrikeCapable = laserStrikeCapable;
+        this.laserTargets = new ArrayList<>(laserTargets == null ? List.of() : laserTargets);
+        this.turretAngleDegrees = turretAngleDegrees;
     }
 
     public static void encode(WeaponHudS2CPacket msg, FriendlyByteBuf buf) {
@@ -33,6 +60,13 @@ public class WeaponHudS2CPacket {
         buf.writeInt(msg.radarTargets);
         buf.writeInt(msg.lines.size());
         for (String s : msg.lines) buf.writeUtf(s, 256);
+        buf.writeBoolean(msg.laserStrikeCapable);
+        int laserCount = Math.min(msg.laserTargets.size(), LaserTargetHudSnapshot.MAX_TARGETS);
+        buf.writeVarInt(laserCount);
+        for (int i = 0; i < laserCount; i++) {
+            LaserTargetHudSnapshot.encode(msg.laserTargets.get(i), buf);
+        }
+        buf.writeFloat(msg.turretAngleDegrees);
     }
 
     public static WeaponHudS2CPacket decode(FriendlyByteBuf buf) {
@@ -42,7 +76,15 @@ public class WeaponHudS2CPacket {
         int n = buf.readInt();
         List<String> lines = new ArrayList<>();
         for (int i = 0; i < n; i++) lines.add(buf.readUtf(256));
-        return new WeaponHudS2CPacket(controlPos, ch, radarTargets, lines);
+        boolean laserStrikeCapable = buf.readBoolean();
+        int laserCount = Math.min(buf.readVarInt(), LaserTargetHudSnapshot.MAX_TARGETS);
+        List<LaserTargetHudSnapshot> laserTargets = new ArrayList<>(laserCount);
+        for (int i = 0; i < laserCount; i++) {
+            laserTargets.add(LaserTargetHudSnapshot.decode(buf));
+        }
+        float turretAngleDegrees = buf.readFloat();
+        return new WeaponHudS2CPacket(controlPos, ch, radarTargets, lines,
+                laserStrikeCapable, laserTargets, turretAngleDegrees);
     }
 
     public static void handle(WeaponHudS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
@@ -53,6 +95,10 @@ public class WeaponHudS2CPacket {
                     WeaponClientState.radarTargets = Math.max(0, msg.radarTargets);
                     WeaponClientState.lines.clear();
                     WeaponClientState.lines.addAll(msg.lines);
+                    WeaponClientState.laserStrikeCapable = msg.laserStrikeCapable;
+                    WeaponClientState.laserTargets.clear();
+                    WeaponClientState.laserTargets.addAll(msg.laserTargets);
+                    WeaponClientState.turretAngleDegrees = msg.turretAngleDegrees;
                     var mc = net.minecraft.client.Minecraft.getInstance();
                     if (mc.level != null) WeaponClientState.lastUpdateTick = mc.level.getGameTime();
                 }));

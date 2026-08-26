@@ -1,3 +1,9 @@
 {
-  "parent": "wariumtactics:block/air_raid_siren"
+  "parent": "wariumtactics:block/air_raid_siren",
+  "display": {
+    "gui": {
+      "rotation": [30, 45, 0],
+      "scale": [0.625, 0.625, 0.625]
+    }
+  }
 }

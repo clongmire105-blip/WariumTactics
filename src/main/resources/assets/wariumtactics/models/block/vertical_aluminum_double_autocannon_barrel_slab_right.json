@@ -1,0 +1,60 @@
+{
+    "textures":  {
+                     "cover":  "crusty_chunks:block/aluminumarmor",
+                     "muzzle":  "wariumtactics:block/aluminum_double_autocannon_barrel_slab",
+                     "particle":  "crusty_chunks:block/aluminumarmor"
+                 },
+    "elements":  [
+                     {
+                         "from":  [
+                                      8,
+                                      0,
+                                      0
+                                  ],
+                         "to":  [
+                                    16,
+                                    16,
+                                    16
+                                ],
+                         "faces":  {
+                                       "north":  {
+                                                     "uv":  [
+                                                                0,
+                                                                0,
+                                                                16,
+                                                                8
+                                                     ],
+                                                     "rotation": 90,
+                                                     "texture":  "#muzzle",
+                                                     "cullface":  "north"
+                                                 },
+                                       "south":  {
+                                                     "uv":  [
+                                                                0,
+                                                                0,
+                                                                16,
+                                                                8
+                                                     ],
+                                                     "rotation": 90,
+                                                     "texture":  "#muzzle",
+                                                     "cullface":  "south"
+                                                 },
+                                       "down":  {
+                                                    "texture":  "#cover",
+                                                    "cullface":  "east"
+                                                },
+                                       "up":  {
+                                                  "texture":  "#cover",
+                                                  "cullface":  "west"
+                                              },
+                                       "east":  {
+                                                    "texture":  "#cover",
+                                                    "cullface":  "up"
+                                                },
+                                       "west":  {
+                                                    "texture":  "#cover"
+                                                }
+                                   }
+                     }
+                 ]
+}

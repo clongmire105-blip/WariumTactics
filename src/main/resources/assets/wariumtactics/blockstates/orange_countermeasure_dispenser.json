@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=north": { "model": "wariumtactics:block/orange_countermeasure_dispenser" },
+    "facing=east": { "model": "wariumtactics:block/orange_countermeasure_dispenser", "y": 90 },
+    "facing=south": { "model": "wariumtactics:block/orange_countermeasure_dispenser", "y": 180 },
+    "facing=west": { "model": "wariumtactics:block/orange_countermeasure_dispenser", "y": 270 },
+    "facing=up": { "model": "wariumtactics:block/orange_countermeasure_dispenser", "x": 270 },
+    "facing=down": { "model": "wariumtactics:block/orange_countermeasure_dispenser", "x": 90 }
+  }
+}

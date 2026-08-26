@@ -1,6 +1,6 @@
 package com.grenadeMod.mixin;
 
-import net.mcreator.crustychunks.procedures.ForceChunksProcedure;
+import com.grenadeMod.compat.laserdesignator.LaserDesignationWeaponSupport;
 import net.mcreator.crustychunks.procedures.SmallRocketFlightProcedure;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
@@ -33,8 +33,8 @@ public abstract class SmallRocketFlightProcedureHeavyStrikeMixin {
         if (entity == null) return;
         if (!entity.getPersistentData().getBoolean(NBT_FLAG)) return;
 
-        // Keep chunks loaded like the original procedure.
-        ForceChunksProcedure.execute(world, x, y, z);
+        // Warium 1.2.8 chunkloads projectile entity types through the crusty_chunks:chunkloading tag.
+        // The underlying Warium rocket entity is already in that tag, so no direct chunkload call is needed here.
 
         CompoundTag tag = entity.getPersistentData();
         tag.putDouble("MaxTime", HEAVY_STRIKE_MAX_TIME);
@@ -44,7 +44,13 @@ public abstract class SmallRocketFlightProcedureHeavyStrikeMixin {
 
         if (t <= HEAVY_STRIKE_MAX_TIME) {
             Vec3 v = entity.getDeltaMovement();
-            entity.setDeltaMovement(v.scale(THRUST_MULT));
+            boolean laserTopAttack = tag.getBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK);
+            if (!laserTopAttack || entity.tickCount >= 10) {
+                entity.setDeltaMovement(v.scale(laserTopAttack ? 1.015D : THRUST_MULT));
+            }
+            if (laserTopAttack) {
+                entity.setNoGravity(true);
+            }
         }
 
         // We deliberately do not copy particle/sound spam here; RocketEntity already handles

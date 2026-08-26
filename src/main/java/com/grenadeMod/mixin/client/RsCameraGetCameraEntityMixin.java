@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,10 +21,18 @@ public abstract class RsCameraGetCameraEntityMixin {
 
     @Inject(method = "getCameraEntity()Lnet/minecraft/world/entity/Entity;", at = @At("HEAD"), cancellable = true)
     private void wariumtactics$rsCameraOverrideCameraEntity(CallbackInfoReturnable<Entity> cir) {
-        if (!RsCameraClientState.isViewing()) return;
+        if (!RsCameraClientState.isViewing() && !TvMissileClientState.isViewing()) return;
 
         Minecraft mc = (Minecraft) (Object) this;
         if (mc.level == null) return;
+
+        if (TvMissileClientState.isViewing()) {
+            Entity e = TvMissileClientState.getOrCreateCameraEntity(mc);
+            if (e != null) {
+                cir.setReturnValue(e);
+            }
+            return;
+        }
 
         int id = RsCameraClientState.getCameraEntityId();
         if (id < 0) return;

@@ -1,6 +1,9 @@
 package com.grenadeMod.compat.rscamera;
 
 import com.grenadeMod.compat.ValkyrienSkiesHelper;
+import com.grenadeMod.compat.laserdesignator.LaserDesignation;
+import com.grenadeMod.compat.laserdesignator.LaserDesignationServerEvents;
+import com.grenadeMod.compat.laserdesignator.LaserDesignationWeaponSupport;
 import com.grenadeMod.compat.weapon.WeaponHudService;
 import com.grenadeMod.grenadeMod;
 import net.minecraft.core.BlockPos;
@@ -8,13 +11,17 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.mcreator.crustychunks.entity.StrikeSpearProjectileEntity;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.ModList;
@@ -39,10 +46,10 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = grenadeMod.MODID)
 public class RsCameraWeaponAimBridge {
 
-    // Warium hard limits (degrees)
-    public static final float LIM_YAW = 30.5f;
-    public static final float LIM_PITCH_UP = 44.5f;
-    public static final float LIM_PITCH_DOWN = -21.5f;
+    // Remote-weapons-computer limits only. Camera view and normal Warium aimers keep their own limits.
+    public static final float CAMERA_WEAPON_YAW_LIMIT = 60.0f;
+    public static final float CAMERA_WEAPON_PITCH_UP_LIMIT = 44.5f;
+    public static final float CAMERA_WEAPON_PITCH_DOWN_LIMIT = -44.5f;
 
     private static final double DEG2RAD = Math.PI / 180.0;
     private static final double EPS = 1.0e-7;
@@ -59,8 +66,15 @@ public class RsCameraWeaponAimBridge {
     private static final ResourceLocation WARIUM_STRIKE_SPEAR_MISSILE_PROJECTILE_ID = new ResourceLocation("warium", "strike_spear_missile_projectile");
     private static final ResourceLocation CRUSTY_ROCKET_PROJECTILE_ID = new ResourceLocation("crusty_chunks", "rocket");
     private static final ResourceLocation WARIUM_ROCKET_PROJECTILE_ID = new ResourceLocation("warium", "rocket");
+    private static final String NBT_CAMERA_LASER_RAY = "WT_CameraLaserRay";
+    private static final String NBT_GUIDED = "WT_Guided";
+    private static final String NBT_CONTROLLER = "WT_Controller";
+    private static final String NBT_CAMERA_AIM_X = "WT_CameraAimX";
+    private static final String NBT_CAMERA_AIM_Y = "WT_CameraAimY";
+    private static final String NBT_CAMERA_AIM_Z = "WT_CameraAimZ";
 
     private record Basis(Vec3 forward, Vec3 right, Vec3 up) {}
+    private record CameraPaint(ServerPlayer controller, LaserDesignation designation) {}
 
     private RsCameraWeaponAimBridge() {}
 
@@ -109,7 +123,36 @@ public class RsCameraWeaponAimBridge {
         Basis cameraBasis = makeBasis(level, cameraPos, cameraFacing);
         Vec3 lookWorld = computeLookWorld(cameraBasis, yawOffsetDeg, pitchOffsetDeg);
 
+        applyLookWorld(level, cameraPos, cameraBe, lookWorld);
+    }
+
+    /**
+     * Drives linked weapons from the exact camera entity pose sent by the client.
+     * The pose is camera-ship-local for a VS camera and world-local otherwise.
+     */
+    public static void applyCameraPoseAim(ServerLevel level, BlockPos cameraPos,
+                                          float cameraYawDeg, float cameraPitchDeg) {
+        if (level == null || cameraPos == null) return;
+        if (!Float.isFinite(cameraYawDeg) || !Float.isFinite(cameraPitchDeg)) return;
+
+        RsCameraBlockEntity cameraBe = getCameraBlockEntity(level, cameraPos);
+        if (cameraBe == null || !cameraBe.hasRemoteWeaponsComputerUpgrade()) return;
+
+        Vec3 localLook = Vec3.directionFromRotation(
+                Mth.clamp(cameraPitchDeg, -90.0f, 90.0f),
+                Mth.wrapDegrees(cameraYawDeg));
+        Vec3 lookWorld = normalizeOr(toWorldDirectionExact(level, cameraPos, localLook), localLook);
+        applyLookWorld(level, cameraPos, cameraBe, lookWorld);
+    }
+
+    private static void applyLookWorld(ServerLevel level, BlockPos cameraPos,
+                                       RsCameraBlockEntity cameraBe, Vec3 lookWorld) {
+        if (lookWorld == null || lookWorld.lengthSqr() <= EPS) return;
+
         RsCameraAimLinkSavedData links = RsCameraAimLinkSavedData.get(level);
+        CameraPaint cameraPaint = cameraBe.hasLaserDesignatorUpgrade()
+                ? findActiveCameraPaint(level, cameraPos, cameraBe)
+                : null;
 
         // Allow our own writes to Pitch/X/Z even if a guard is installed.
         boolean prev = RsCameraWeaponAimWriteGuard.enter();
@@ -137,23 +180,25 @@ public class RsCameraWeaponAimBridge {
 
                 double yawTan = Math.tan(relYaw * DEG2RAD);
                 double pitchTan = Math.tan(relPitch * DEG2RAD);
-                double sign = (facing == Direction.NORTH || facing == Direction.EAST) ? 1.0 : -1.0;
+                // Warium stores aim as tangent offsets from the block's local facing.
+                // A normalized world direction is rejected by its firing procedures at wider yaw angles.
+                Vec3 localYawOffset = fallbackRight(facing).scale(yawTan);
+                Vec3 cameraProjectileDirection = computeLocalProjectileDirection(facing, relYaw, relPitch);
 
                 var tag = be.getPersistentData();
                 tag.putDouble("Pitch", pitchTan);
-                if (facing.getStepX() == 0) {
-                    tag.putDouble("X", yawTan * sign);
-                    tag.putDouble("Z", 0.0);
-                } else {
-                    tag.putDouble("Z", yawTan * sign);
-                    tag.putDouble("X", 0.0);
-                }
+                tag.putDouble("X", localYawOffset.x);
+                tag.putDouble("Z", localYawOffset.z);
+                tag.putDouble(NBT_CAMERA_AIM_X, cameraProjectileDirection.x);
+                tag.putDouble(NBT_CAMERA_AIM_Y, cameraProjectileDirection.y);
+                tag.putDouble(NBT_CAMERA_AIM_Z, cameraProjectileDirection.z);
 
                 // Strike Spear guidance is stored on the projectile itself, not just the launcher.
                 // For camera-linked strike launchers, populate any freshly spawned nearby Strike Spear
                 // projectile from the current camera view without replacing the normal Warium fire procedure.
                 if (cameraBe.hasLaserDesignatorUpgrade() && isLaserGuidedWeapon(id)) {
-                    writeLaserGuidanceToLauncherAndNearbyProjectiles(level, cameraPos, weaponPos, facing, lookWorld, id);
+                    writeLaserGuidanceToLauncherAndNearbyProjectiles(
+                            level, cameraPos, weaponPos, facing, lookWorld, id, cameraPaint);
                 }
 
                 be.setChanged();
@@ -175,7 +220,7 @@ public class RsCameraWeaponAimBridge {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
-        if (e.phase != TickEvent.Phase.START && e.phase != TickEvent.Phase.END) return;
+        if (e.phase != TickEvent.Phase.END) return;
 
         MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server == null) return;
@@ -188,10 +233,15 @@ public class RsCameraWeaponAimBridge {
             ServerLevel level = server.getLevel(entry.cameraDim());
             if (level == null) continue;
 
-            float yawOff = RsCameraAimState.getYaw(playerId);
-            float pitchOff = RsCameraAimState.getPitch(playerId);
-
-            applyAim(level, entry.cameraPos(), yawOff, pitchOff);
+            if (RsCameraAimState.hasCameraPose(playerId)) {
+                applyCameraPoseAim(level, entry.cameraPos(),
+                        RsCameraAimState.getCameraYaw(playerId),
+                        RsCameraAimState.getCameraPitch(playerId));
+            } else {
+                applyAim(level, entry.cameraPos(),
+                        RsCameraAimState.getYaw(playerId),
+                        RsCameraAimState.getPitch(playerId));
+            }
         }
     }
 
@@ -205,6 +255,38 @@ public class RsCameraWeaponAimBridge {
         return pos;
     }
 
+    private static Vec3 toWorld(ServerLevel level, BlockPos anchorPos, Vec3 pos) {
+        if (level == null || anchorPos == null || pos == null) return pos;
+        try {
+            if (ModList.get().isLoaded("valkyrienskies")) {
+                return ValkyrienSkiesHelper.toWorldCoordinates(level, anchorPos, pos);
+            }
+        } catch (Throwable ignored) {}
+        return pos;
+    }
+
+    private static Vec3 toWorldDirection(ServerLevel level, BlockPos anchorPos, Vec3 localDirection) {
+        if (level == null || anchorPos == null || localDirection == null) return localDirection;
+        try {
+            if (ModList.get().isLoaded("valkyrienskies")) {
+                Vec3 transformed = ValkyrienSkiesHelper.toWorldDirection(level, anchorPos, localDirection);
+                if (transformed != null && transformed.lengthSqr() > EPS) return transformed;
+            }
+        } catch (Throwable ignored) {}
+        return localDirection;
+    }
+
+    private static Vec3 toWorldDirectionExact(ServerLevel level, BlockPos anchorPos, Vec3 localDirection) {
+        if (level == null || anchorPos == null || localDirection == null) return localDirection;
+        try {
+            if (ModList.get().isLoaded("valkyrienskies")) {
+                Vec3 transformed = ValkyrienSkiesHelper.toWorldDirectionExact(level, anchorPos, localDirection);
+                if (transformed != null && transformed.lengthSqr() > EPS) return transformed;
+            }
+        } catch (Throwable ignored) {}
+        return localDirection;
+    }
+
     private static Vec3 normalizeOr(Vec3 v, Vec3 fallback) {
         if (v == null) return fallback;
         double len2 = v.lengthSqr();
@@ -215,18 +297,11 @@ public class RsCameraWeaponAimBridge {
     private static Basis makeBasis(ServerLevel level, BlockPos pos, Direction facing) {
         if (facing == null) facing = Direction.NORTH;
 
-        Vec3 centerSY = Vec3.atCenterOf(pos);
-        Vec3 fwdSY = centerSY.add(facing.getStepX(), facing.getStepY(), facing.getStepZ());
-        Vec3 upSY = centerSY.add(0.0, 1.0, 0.0);
-
-        Vec3 centerW = toWorld(level, centerSY);
-        Vec3 fwdW = toWorld(level, fwdSY);
-        Vec3 upW = toWorld(level, upSY);
-
-        Vec3 forward = normalizeOr(fwdW.subtract(centerW), new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ()));
-        Vec3 up = normalizeOr(upW.subtract(centerW), new Vec3(0.0, 1.0, 0.0));
-        Vec3 right = normalizeOr(up.cross(forward), fallbackRight(facing));
-        Vec3 correctedUp = normalizeOr(forward.cross(right), up);
+        Vec3 localForward = new Vec3(facing.getStepX(), facing.getStepY(), facing.getStepZ());
+        Vec3 forward = normalizeOr(toWorldDirectionExact(level, pos, localForward), localForward);
+        Vec3 up = normalizeOr(toWorldDirectionExact(level, pos, new Vec3(0.0, 1.0, 0.0)), new Vec3(0.0, 1.0, 0.0));
+        Vec3 right = normalizeOr(forward.cross(up), fallbackRight(facing));
+        Vec3 correctedUp = normalizeOr(right.cross(forward), up);
         return new Basis(forward, right, correctedUp);
     }
 
@@ -238,6 +313,70 @@ public class RsCameraWeaponAimBridge {
             case WEST -> new Vec3(0.0, 0.0, -1.0);
             default -> new Vec3(1.0, 0.0, 0.0);
         };
+    }
+
+    /**
+     * Returns the launch direction for a Warium projectile while its weapon is
+     * actively driven by a remote weapons computer. Warium's native fire
+     * procedures validate tangent-form X/Z values against a one-block range;
+     * that validation becomes discontinuous at 45 degrees and can replace a
+     * valid wide-angle aim with the barrel's straight-ahead vector.
+     */
+    public static Vec3 resolveCameraProjectileDirection(LevelAccessor level,
+                                                        double x, double y, double z,
+                                                        double originalX, double originalY,
+                                                        double originalZ) {
+        Vec3 original = new Vec3(originalX, originalY, originalZ);
+        if (!(level instanceof ServerLevel serverLevel)) return original;
+
+        BlockPos weaponPos = BlockPos.containing(x, y, z);
+        if (!isWeaponCameraLocked(serverLevel, weaponPos)) return original;
+
+        BlockEntity weapon = serverLevel.getBlockEntity(weaponPos);
+        if (weapon == null) return original;
+
+        var tag = weapon.getPersistentData();
+        if (!tag.contains(NBT_CAMERA_AIM_X)
+                || !tag.contains(NBT_CAMERA_AIM_Y)
+                || !tag.contains(NBT_CAMERA_AIM_Z)) {
+            return original;
+        }
+
+        double aimX = tag.getDouble(NBT_CAMERA_AIM_X);
+        double aimY = tag.getDouble(NBT_CAMERA_AIM_Y);
+        double aimZ = tag.getDouble(NBT_CAMERA_AIM_Z);
+        if (!Double.isFinite(aimX) || !Double.isFinite(aimY) || !Double.isFinite(aimZ)) {
+            return original;
+        }
+
+        Vec3 cameraAim = new Vec3(aimX, aimY, aimZ);
+        return normalizeOr(cameraAim, original);
+    }
+
+    private static Vec3 computeLocalProjectileDirection(Direction facing, float yawDeg, float pitchDeg) {
+        Direction horizontalFacing = facing == null || facing.getAxis() == Direction.Axis.Y
+                ? Direction.NORTH
+                : facing;
+        float clampedYaw = Mth.clamp(
+                Mth.wrapDegrees(yawDeg),
+                -CAMERA_WEAPON_YAW_LIMIT,
+                CAMERA_WEAPON_YAW_LIMIT);
+        float clampedPitch = Mth.clamp(
+                pitchDeg,
+                CAMERA_WEAPON_PITCH_DOWN_LIMIT,
+                CAMERA_WEAPON_PITCH_UP_LIMIT);
+
+        double yawRad = clampedYaw * DEG2RAD;
+        double pitchRad = clampedPitch * DEG2RAD;
+        double cosPitch = Math.cos(pitchRad);
+        Vec3 forward = new Vec3(
+                horizontalFacing.getStepX(), 0.0, horizontalFacing.getStepZ());
+        Vec3 right = fallbackRight(horizontalFacing);
+
+        Vec3 direction = forward.scale(Math.cos(yawRad) * cosPitch)
+                .add(right.scale(Math.sin(yawRad) * cosPitch))
+                .add(0.0, Math.sin(pitchRad), 0.0);
+        return normalizeOr(direction, forward);
     }
 
     private static Vec3 computeLookWorld(Basis cameraBasis, float yawOffsetDeg, float pitchOffsetDeg) {
@@ -259,7 +398,7 @@ public class RsCameraWeaponAimBridge {
         double f = lookWorld.dot(weaponBasis.forward());
         double r = lookWorld.dot(weaponBasis.right());
         float deg = (float) Math.toDegrees(Math.atan2(r, f));
-        return Mth.clamp(Mth.wrapDegrees(deg), -LIM_YAW, LIM_YAW);
+        return Mth.clamp(Mth.wrapDegrees(deg), -CAMERA_WEAPON_YAW_LIMIT, CAMERA_WEAPON_YAW_LIMIT);
     }
 
     private static float computeRelativePitch(Vec3 lookWorld, Basis weaponBasis) {
@@ -268,7 +407,7 @@ public class RsCameraWeaponAimBridge {
         double u = lookWorld.dot(weaponBasis.up());
         double horiz = Math.sqrt(f * f + r * r);
         float deg = (float) Math.toDegrees(Math.atan2(u, horiz));
-        return Mth.clamp(deg, LIM_PITCH_DOWN, LIM_PITCH_UP);
+        return Mth.clamp(deg, CAMERA_WEAPON_PITCH_DOWN_LIMIT, CAMERA_WEAPON_PITCH_UP_LIMIT);
     }
 
     private static boolean isStrikeSpearLauncher(ResourceLocation id) {
@@ -282,8 +421,15 @@ public class RsCameraWeaponAimBridge {
         return isStrikeSpearLauncher(id) || ORDINANCE_CORE_ID.equals(id) || VS_WARIUM_ORDINANCE_CORE_ID.equals(id);
     }
 
-    private static void writeLaserGuidanceToLauncherAndNearbyProjectiles(ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing, Vec3 lookWorld, ResourceLocation weaponId) {
+    private static void writeLaserGuidanceToLauncherAndNearbyProjectiles(
+            ServerLevel level, BlockPos cameraPos, BlockPos weaponPos, Direction facing,
+            Vec3 lookWorld, ResourceLocation weaponId, CameraPaint cameraPaint) {
         if (level == null || cameraPos == null || weaponPos == null || facing == null || lookWorld == null) return;
+
+        if (isStrikeSpearLauncher(weaponId)) {
+            clearLegacyStrikeSpearLaserRay(level, weaponPos);
+            return;
+        }
 
         Vec3 startWorld = resolveCameraViewOrigin(level, cameraPos);
         Vec3 dirWorld = normalizeOr(lookWorld, new Vec3(0.0, 0.0, 1.0));
@@ -296,6 +442,7 @@ public class RsCameraWeaponAimBridge {
             BlockEntity launcherBe = level.getBlockEntity(weaponPos);
             if (launcherBe != null) {
                 writeLaserGuidanceTag(launcherBe.getPersistentData(), startWorld, endWorld, weaponPos);
+                launcherBe.getPersistentData().putBoolean(NBT_CAMERA_LASER_RAY, true);
                 launcherBe.setChanged();
                 BlockState launcherState = level.getBlockState(weaponPos);
                 level.sendBlockUpdated(weaponPos, launcherState, launcherState, 3);
@@ -322,6 +469,184 @@ public class RsCameraWeaponAimBridge {
         tag.putDouble("LX", weaponPos.getX());
         tag.putDouble("LY", weaponPos.getY());
         tag.putDouble("LZ", weaponPos.getZ());
+    }
+
+    private static void clearLegacyStrikeSpearLaserRay(ServerLevel level, BlockPos weaponPos) {
+        BlockEntity launcher = level.getBlockEntity(weaponPos);
+        if (launcher != null && launcher.getPersistentData().getBoolean(NBT_CAMERA_LASER_RAY)) {
+            clearCameraLaserRay(launcher.getPersistentData());
+            launcher.setChanged();
+        }
+    }
+
+    /**
+     * Warium adds the projectile before its half-block launcher lookup writes LX/LY/LZ.
+     * On a VS ship that lookup mixes ship-local and world coordinates and misses the
+     * projectile. Capture the exact entity while addFreshEntity is still inside the
+     * hardpoint fire call and stamp its camera paint immediately.
+     */
+    @SubscribeEvent
+    public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)
+                || !(event.getEntity() instanceof StrikeSpearProjectileEntity projectile)) {
+            return;
+        }
+
+        BlockPos launcherPos = StrikeSpearLaunchContext.currentLauncher(level);
+        if (launcherPos != null) {
+            initializePaintedStrikeSpear(level, projectile, launcherPos);
+        }
+    }
+
+    /**
+     * Resolves a Strike Spear's exact launcher link from Warium's LX/LY/LZ launch
+     * metadata. This runs before Warium's native flight procedure on the first
+     * projectile tick, avoiding muzzle-position guesses that fail on VS ships.
+     */
+    public static boolean initializePaintedStrikeSpearFromLauncher(
+            ServerLevel level, StrikeSpearProjectileEntity projectile) {
+        if (level == null || projectile == null || projectile.isRemoved()) return false;
+
+        var tag = projectile.getPersistentData();
+        if (tag.getBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK)) return true;
+        if (!tag.contains("LX") || !tag.contains("LY") || !tag.contains("LZ")) return false;
+
+        BlockPos launcherPos = BlockPos.containing(
+                tag.getDouble("LX"), tag.getDouble("LY"), tag.getDouble("LZ"));
+        return initializePaintedStrikeSpear(level, projectile, launcherPos);
+    }
+
+    /**
+     * Initializes one exact Strike Spear from one exact hardpoint. This is the
+     * deterministic launch path used for VS hardpoints; no projectile proximity
+     * search or shipyard/world-coordinate guess is involved.
+     */
+    public static boolean initializePaintedStrikeSpear(
+            ServerLevel level, StrikeSpearProjectileEntity projectile, BlockPos launcherPos) {
+        if (level == null || projectile == null || projectile.isRemoved() || launcherPos == null) {
+            return false;
+        }
+
+        var tag = projectile.getPersistentData();
+        if (tag.getBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK)) return true;
+
+        BlockPos cameraPos;
+        try {
+            cameraPos = RsCameraAimLinkSavedData.get(level).getCameraForWeapon(launcherPos);
+        } catch (Throwable ignored) {
+            return false;
+        }
+        if (cameraPos == null
+                || !(level.getBlockEntity(cameraPos) instanceof RsCameraBlockEntity camera)
+                || !camera.hasRemoteWeaponsComputerUpgrade()
+                || !camera.hasLaserDesignatorUpgrade()) {
+            return false;
+        }
+
+        CameraPaint cameraPaint = selectCameraPaintForLaunch(
+                level, launcherPos, cameraPos, camera);
+        if (cameraPaint == null || cameraPaint.designation() == null
+                || cameraPaint.designation().targetPosition() == null) {
+            return false;
+        }
+
+        projectile.setOwner(cameraPaint.controller());
+        LaserDesignationServerEvents.notifySlaveLaunch(
+                cameraPaint.controller(), cameraPaint.designation());
+        initializeStrikeSpearTopAttack(
+                projectile, launcherPos, cameraPaint.controller(),
+                cameraPaint.designation(), level.getGameTime());
+        return tag.getBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK);
+    }
+
+    private static CameraPaint selectCameraPaintForLaunch(
+            ServerLevel level, BlockPos launcherPos, BlockPos cameraPos,
+            RsCameraBlockEntity camera) {
+        for (Map.Entry<UUID, RsCameraViewState.Entry> entry : RsCameraViewState.getViewingEntries()) {
+            RsCameraViewState.Entry view = entry.getValue();
+            if (view == null || !view.cameraDim().equals(level.dimension())
+                    || !view.cameraPos().equals(cameraPos)) {
+                continue;
+            }
+
+            ServerPlayer controller = level.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (controller == null) continue;
+
+            int selectedSlot = LaserDesignationWeaponSupport.readSelectedTargetSlot(
+                    controller.getVehicle());
+            LaserDesignation designation = LaserDesignationWeaponSupport.selectLaunchTarget(
+                    level, launcherPos, selectedSlot, controller);
+            if (designation == null) {
+                designation = LaserDesignationWeaponSupport.findLiveDesignation(
+                        level, Long.MIN_VALUE, controller.getUUID(),
+                        camera.getLaserFrequency());
+            }
+            if (designation != null && designation.targetPosition() != null) {
+                return new CameraPaint(controller, designation);
+            }
+        }
+        return null;
+    }
+
+    private static void initializeStrikeSpearTopAttack(Entity projectile, BlockPos launcherPos,
+                                                       ServerPlayer controller, LaserDesignation designation,
+                                                       long launchTick) {
+        if (projectile == null || launcherPos == null || controller == null
+                || designation == null || designation.targetPosition() == null) {
+            return;
+        }
+        var tag = projectile.getPersistentData();
+        if (tag.getBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK)) return;
+
+        Vec3 target = designation.targetPosition();
+        tag.putBoolean(NBT_GUIDED, true);
+        tag.putBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK, true);
+        tag.putLong(LaserDesignationWeaponSupport.NBT_TARGET_SHIP, designation.targetShipId());
+        if (designation.designatorPlayer() != null) {
+            tag.putUUID(LaserDesignationWeaponSupport.NBT_DESIGNATOR, designation.designatorPlayer());
+        }
+        tag.putInt(LaserDesignationWeaponSupport.NBT_FREQUENCY, designation.frequencyHz());
+        tag.putDouble(LaserDesignationWeaponSupport.NBT_TARGET_X, target.x);
+        tag.putDouble(LaserDesignationWeaponSupport.NBT_TARGET_Y, target.y);
+        tag.putDouble(LaserDesignationWeaponSupport.NBT_TARGET_Z, target.z);
+        tag.putLong(LaserDesignationWeaponSupport.NBT_LAUNCH_TICK, launchTick);
+        tag.putUUID(NBT_CONTROLLER, controller.getUUID());
+        tag.putDouble("LX", launcherPos.getX());
+        tag.putDouble("LY", launcherPos.getY());
+        tag.putDouble("LZ", launcherPos.getZ());
+    }
+
+    private static CameraPaint findActiveCameraPaint(ServerLevel level, BlockPos cameraPos,
+                                                     RsCameraBlockEntity camera) {
+        for (Map.Entry<UUID, RsCameraViewState.Entry> entry : RsCameraViewState.getViewingEntries()) {
+            RsCameraViewState.Entry view = entry.getValue();
+            if (view == null || !view.cameraDim().equals(level.dimension())
+                    || !view.cameraPos().equals(cameraPos)) {
+                continue;
+            }
+            ServerPlayer controller = level.getServer().getPlayerList().getPlayer(entry.getKey());
+            if (controller == null) continue;
+
+            LaserDesignation designation = LaserDesignationServerEvents.getActiveSlaveDesignation(controller);
+            if (designation == null) {
+                designation = LaserDesignationWeaponSupport.findLiveDesignation(
+                        level, Long.MIN_VALUE, controller.getUUID(), camera.getLaserFrequency());
+            }
+            if (designation != null && designation.targetPosition() != null) {
+                return new CameraPaint(controller, designation);
+            }
+        }
+        return null;
+    }
+
+    private static void clearCameraLaserRay(net.minecraft.nbt.CompoundTag tag) {
+        tag.remove("LaserStartX");
+        tag.remove("LaserStartY");
+        tag.remove("LaserStartZ");
+        tag.remove("LaserEndX");
+        tag.remove("LaserEndY");
+        tag.remove("LaserEndZ");
+        tag.remove(NBT_CAMERA_LASER_RAY);
     }
 
     private static boolean isStrikeSpearProjectile(Entity entity) {
@@ -354,7 +679,11 @@ public class RsCameraWeaponAimBridge {
     private static Vec3 resolveLauncherMuzzleWorld(ServerLevel level, BlockPos weaponPos, Direction facing) {
         Vec3 centerSY = Vec3.atCenterOf(weaponPos);
         Vec3 muzzleSY = centerSY.add(facing.getStepX() * 2.0, 0.0, facing.getStepZ() * 2.0);
-        return toWorld(level, muzzleSY);
+        return toWorld(level, weaponPos, muzzleSY);
+    }
+
+    public static Vec3 resolveCameraViewOriginWorld(ServerLevel level, BlockPos cameraPos) {
+        return resolveCameraViewOrigin(level, cameraPos);
     }
 
     private static Vec3 resolveCameraViewOrigin(ServerLevel level, BlockPos cameraPos) {

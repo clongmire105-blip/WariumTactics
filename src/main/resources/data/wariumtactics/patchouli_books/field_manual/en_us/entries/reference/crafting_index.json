@@ -1,0 +1,31 @@
+{
+  "name": "Crafting Index",
+  "icon": "minecraft:crafting_table",
+  "category": "wariumtactics:reference",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:steel_housing",
+      "text": "Steel Housing is a common component for technical systems and upgrades."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:zoom_lens_upgrade",
+      "recipe2": "wariumtactics:nv_photocell",
+      "text": "Camera upgrades expand RS camera behavior."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:laser_designator",
+      "recipe2": "wariumtactics:remote_weapons_computer",
+      "text": "Advanced camera upgrades add designation and remote weapon integration."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:c4",
+      "recipe2": "wariumtactics:c4_detonator",
+      "text": "Explosives require careful placement and control."
+    }
+  ]
+}

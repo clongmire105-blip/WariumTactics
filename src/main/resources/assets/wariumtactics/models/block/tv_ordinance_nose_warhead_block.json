@@ -1,0 +1,8 @@
+{
+  "parent": "crusty_chunks:custom/ordinanceseeker",
+  "textures": {
+    "particle": "wariumtactics:block/tv_ordinance_nose_warhead",
+    "0": "wariumtactics:block/tv_ordinance_nose_warhead"
+  },
+  "render_type": "solid"
+}

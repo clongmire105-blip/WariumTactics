@@ -1,3 +1,9 @@
 {
-  "parent": "valkyrien_warium:block/laser_designator"
+  "parent": "valkyrien_warium:custom/laserdesignator",
+  "textures": {
+    "all": "wariumtactics:block/rs_camera",
+    "particle": "wariumtactics:block/rs_camera",
+    "0": "wariumtactics:block/rs_camera"
+  },
+  "render_type": "cutout_mipped"
 }

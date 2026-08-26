@@ -86,6 +86,31 @@ public class RsCameraAimLinkSavedData extends SavedData {
         }
     }
 
+    public void remapPositions(Set<BlockPos> moved, BlockPos delta) {
+        if (moved == null || moved.isEmpty() || delta == null) return;
+        Map<BlockPos, Set<BlockPos>> remapped = new HashMap<>();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : camToWeapons.entrySet()) {
+            BlockPos camera = remap(entry.getKey(), moved, delta);
+            Set<BlockPos> weapons = remapped.computeIfAbsent(camera, ignored -> new HashSet<>());
+            for (BlockPos weapon : entry.getValue()) {
+                weapons.add(remap(weapon, moved, delta));
+            }
+        }
+        camToWeapons.clear();
+        camToWeapons.putAll(remapped);
+        weaponToCam.clear();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : camToWeapons.entrySet()) {
+            for (BlockPos weapon : entry.getValue()) {
+                weaponToCam.put(weapon, entry.getKey());
+            }
+        }
+        setDirty();
+    }
+
+    private static BlockPos remap(BlockPos pos, Set<BlockPos> moved, BlockPos delta) {
+        return moved.contains(pos) ? pos.offset(delta) : pos;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         ListTag cams = new ListTag();

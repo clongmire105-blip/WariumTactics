@@ -1,0 +1,9 @@
+{
+    "parent":  "valkyrien_warium:custom/verticalwing",
+    "textures":  {
+                     "all":  "wariumtactics:block/orange_verticalwing",
+                     "particle":  "wariumtactics:block/orange_verticalwing",
+                     "0":  "wariumtactics:block/orange_verticalwing"
+                 },
+    "render_type":  "solid"
+}

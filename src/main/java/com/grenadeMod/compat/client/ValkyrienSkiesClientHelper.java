@@ -87,4 +87,34 @@ public final class ValkyrienSkiesClientHelper {
         // Fallback: physics transform.
         return VSGameUtilsKt.toWorldCoordinates(level, shipyardPos);
     }
+
+    public static Vec3 toWorldRenderCoordinates(Level level, BlockPos anchorPos, Vec3 shipyardPos) {
+        if (level == null || anchorPos == null || shipyardPos == null) return shipyardPos;
+        return toWorldRenderCoordinates(level, shipyardPos);
+    }
+
+    public static Vec3 toWorldRenderDirection(Level level, BlockPos anchorPos, Vec3 localDirection) {
+        if (level == null || anchorPos == null || localDirection == null) return localDirection;
+
+        try {
+            ClientShip ship = getLoadedShipManagingPos(level, anchorPos);
+            if (ship != null) {
+                ShipTransform rt = ship.getRenderTransform();
+                if (rt != null) {
+                    Vec3 origin = Vec3.atCenterOf(anchorPos);
+                    Vector3d a = new Vector3d(origin.x, origin.y, origin.z);
+                    Vector3d b = new Vector3d(
+                            origin.x + localDirection.x,
+                            origin.y + localDirection.y,
+                            origin.z + localDirection.z);
+                    rt.getShipToWorld().transformPosition(a);
+                    rt.getShipToWorld().transformPosition(b);
+                    return new Vec3(b.x - a.x, b.y - a.y, b.z - a.z);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+
+        return localDirection;
+    }
 }

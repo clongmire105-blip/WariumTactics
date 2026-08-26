@@ -1,12 +1,13 @@
 package com.grenadeMod;
 
-import com.grenadeMod.compat.HeavyMineBlock;
 import com.grenadeMod.compat.HydraRocketContent;
 import com.grenadeMod.compat.MineClusterBombContent;
 import com.grenadeMod.compat.MineClusterWarheadContent;
 import com.grenadeMod.compat.StrikeWarheadContent;
+import com.grenadeMod.compat.tvmissile.TvOrdinanceContent;
 import com.grenadeMod.compat.VsExplosionForcePatcher;
 import com.grenadeMod.config.WariumTacticsServerConfig;
+import com.grenadeMod.config.WariumTacticsClientConfig;
 import software.bernie.geckolib.GeckoLib;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.config.ModConfig;
@@ -20,11 +21,20 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
+/**
+ * The mod's Forge entry point.
+ *
+ * <p>Forge creates one instance during startup because of {@code @Mod}.  The
+ * constructor does not run gameplay code; it supplies Forge with deferred
+ * catalogues and listeners so Minecraft can create this mod's content at the
+ * correct point in its loading sequence.</p>
+ */
 @Mod(grenadeMod.MODID)
 public class grenadeMod {
     public static final String MODID = "wariumtactics";
     public static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
+    /** Connects every top-level feature to Forge's loading and event systems. */
     public grenadeMod() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
@@ -33,6 +43,7 @@ public class grenadeMod {
 
         // Server config (config/wariumtactics-server.toml)
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WariumTacticsServerConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, WariumTacticsClientConfig.SPEC);
 
 
         // Register Radar Slug Filter (menus + packets via common setup)
@@ -69,17 +80,16 @@ public class grenadeMod {
         StrikeWarheadContent.BLOCKS.register(modEventBus);
         StrikeWarheadContent.ITEMS.register(modEventBus);
 
+        // Register TV-guided ordinance nose content
+        TvOrdinanceContent.BLOCKS.register(modEventBus);
+        TvOrdinanceContent.ITEMS.register(modEventBus);
+
         // Register Mine Cluster content
         MineClusterWarheadContent.BLOCKS.register(modEventBus);
         MineClusterWarheadContent.ITEMS.register(modEventBus);
         MineClusterBombContent.BLOCKS.register(modEventBus);
         MineClusterBombContent.ITEMS.register(modEventBus);
         MineClusterBombContent.BLOCK_ENTITIES.register(modEventBus);
-
-        // Register the new Heavy Mine
-        HeavyMineBlock.BLOCKS.register(modEventBus);
-        HeavyMineBlock.ITEMS.register(modEventBus);
-
 
         // Register Hydra rocket pod content
         HydraRocketContent.BLOCKS.register(modEventBus);
@@ -106,6 +116,11 @@ public class grenadeMod {
         MinecraftForge.EVENT_BUS.register(this);
     }
 
+    /**
+     * Forge calls this while it is filling a creative-inventory tab.  This mod
+     * currently uses its own tab, so no items need to be inserted into a
+     * vanilla tab here.
+     */
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
         // Items are now in their own tab
     }

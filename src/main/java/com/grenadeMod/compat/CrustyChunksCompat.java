@@ -152,7 +152,7 @@ public class CrustyChunksCompat {
 
     // Grenade launcher fire sound layers (exactly as your procedure)
     private static final ResourceLocation SND_GL_DISTANT =
-            ResourceLocation.fromNamespaceAndPath("crusty_chunks", "medium_small_explosion_distant");
+            ResourceLocation.fromNamespaceAndPath("crusty_chunks", "explosionsmallfar");
     private static final ResourceLocation SND_GL_BLOOP =
             ResourceLocation.fromNamespaceAndPath("crusty_chunks", "bloop");
     private static final ResourceLocation SND_GL_AUTOCANNON =

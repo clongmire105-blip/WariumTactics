@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "RCR",
+    "EDE"
+  ],
+  "key": {
+    "G": { "item": "crusty_chunks:ir_component" },
+    "R": { "item": "crusty_chunks:advanced_component" },
+    "C": { "item": "crusty_chunks:radar_component" },
+    "D": { "item": "crusty_chunks:medium_bomb" },
+    "E": { "item": "crusty_chunks:tech_component" }
+  },
+  "result": { "item": "wariumtactics:tv_ordinance_nose_warhead", "count": 1 }
+}

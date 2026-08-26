@@ -1,0 +1,31 @@
+{
+  "name": "Grenades & Shells",
+  "icon": "wariumtactics:flashbang",
+  "category": "wariumtactics:weapons",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Grenade Behavior",
+      "text": "Warium Tactics improves supported Warium grenades so they bounce, slow, and roll more like physical grenades instead of sticking unnaturally on first contact."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:flashbang",
+      "title": "Flashbang",
+      "text": "Flashbangs are disruption tools. Use them before breaching or to blind exposed players and crews."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:gas_grenade",
+      "title": "Gas Grenade",
+      "text": "Gas grenades deny spaces and punish lingering in enclosed positions. Gas grenade shells adapt this role to launchers."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:incendiary_grenade_shell",
+      "title": "Incendiary Shell",
+      "text": "Incendiary grenade shells add area pressure and ignition utility. Their exact launcher behavior depends on the Warium weapon firing them."
+    }
+  ]
+}

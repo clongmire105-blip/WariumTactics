@@ -18,15 +18,18 @@ public class FuelSummaryS2CPacket {
     private final String externalFluidId;
     private final long externalAmount;
     private final long externalCapacity;
+    private final String transponderCode;
 
     public FuelSummaryS2CPacket(BlockPos controlPos, Map<String, long[]> byFluid, long totalCapacityAll,
-                               String externalFluidId, long externalAmount, long externalCapacity) {
+                               String externalFluidId, long externalAmount, long externalCapacity,
+                               String transponderCode) {
         this.controlPosLong = controlPos.asLong();
         this.byFluid = new LinkedHashMap<>(byFluid);
         this.totalCapacityAll = totalCapacityAll;
         this.externalFluidId = externalFluidId;
         this.externalAmount = externalAmount;
         this.externalCapacity = externalCapacity;
+        this.transponderCode = transponderCode == null ? "" : transponderCode;
     }
 
     public static void encode(FuelSummaryS2CPacket msg, FriendlyByteBuf buf) {
@@ -40,6 +43,7 @@ public class FuelSummaryS2CPacket {
             buf.writeLong(msg.externalAmount);
             buf.writeLong(msg.externalCapacity);
         }
+        buf.writeUtf(msg.transponderCode, 64);
 
         buf.writeInt(msg.byFluid.size());
         for (Map.Entry<String, long[]> e : msg.byFluid.entrySet()) {
@@ -62,6 +66,7 @@ public class FuelSummaryS2CPacket {
             extAmt = buf.readLong();
             extCap = buf.readLong();
         }
+        String transponderCode = buf.readUtf(64);
 
         int n = buf.readInt();
         Map<String, long[]> map = new LinkedHashMap<>();
@@ -71,7 +76,7 @@ public class FuelSummaryS2CPacket {
             long cap = buf.readLong();
             map.put(key, new long[]{amt, cap});
         }
-        return new FuelSummaryS2CPacket(controlPos, map, totalCapAll, extId, extAmt, extCap);
+        return new FuelSummaryS2CPacket(controlPos, map, totalCapAll, extId, extAmt, extCap, transponderCode);
     }
 
     public static void handle(FuelSummaryS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
@@ -79,16 +84,14 @@ public class FuelSummaryS2CPacket {
                 () -> () -> {
                     FuelClientState.lastControlPos = BlockPos.of(msg.controlPosLong);
                     FuelClientState.lastSummary.clear();
+                    FuelClientState.totalCapacityAll = msg.totalCapacityAll;
 
                     FuelClientState.externalFluidId = msg.externalFluidId;
                     FuelClientState.externalAmount = msg.externalAmount;
                     FuelClientState.externalCapacity = msg.externalCapacity;
+                    FuelClientState.transponderCode = msg.transponderCode;
 
-                    if (msg.byFluid.isEmpty()) {
-                        FuelClientState.lastSummary.put("Fuel", new long[]{0L, msg.totalCapacityAll});
-                    } else {
-                        FuelClientState.lastSummary.putAll(msg.byFluid);
-                    }
+                    FuelClientState.lastSummary.putAll(msg.byFluid);
 
                     var mc = net.minecraft.client.Minecraft.getInstance();
                     if (mc.level != null) {

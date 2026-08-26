@@ -23,7 +23,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.mcreator.crustychunks.init.CrustyChunksModParticleTypes;
-import net.mcreator.crustychunks.procedures.ForceChunksProcedure;
 
 public class HydraWhitePhosphorusRocketProjectileEntity extends AbstractArrow implements ItemSupplier {
     public static final int MAX_FLIGHT_TIME_TICKS = HydraRocketProjectileEntity.MAX_FLIGHT_TIME_TICKS;
@@ -31,7 +30,6 @@ public class HydraWhitePhosphorusRocketProjectileEntity extends AbstractArrow im
     public static final double BASE_DAMAGE = HydraRocketProjectileEntity.BASE_DAMAGE;
     public static final int KNOCKBACK = HydraRocketProjectileEntity.KNOCKBACK;
     public static final double HYDRA_THRUST_FACTOR = HydraRocketProjectileEntity.HYDRA_THRUST_FACTOR;
-    private static final int FORCE_CHUNKS_INTERVAL_TICKS = 4;
     private Vec3 lastFreePos = Vec3.ZERO;
 
     public HydraWhitePhosphorusRocketProjectileEntity(EntityType<? extends HydraWhitePhosphorusRocketProjectileEntity> entityType, Level level) {
@@ -91,11 +89,8 @@ public class HydraWhitePhosphorusRocketProjectileEntity extends AbstractArrow im
         } else if (this.lastFreePos == Vec3.ZERO) {
             this.lastFreePos = before;
         }
-
+        // Warium 1.2.8 handles this entity type through data/crusty_chunks/tags/entity_types/chunkloading.json.
         Level level = this.level();
-        if (!level.isClientSide && (this.tickCount == 1 || this.tickCount % FORCE_CHUNKS_INTERVAL_TICKS == 0)) {
-            ForceChunksProcedure.execute(level, this.getX(), this.getY(), this.getZ());
-        }
 
         CompoundTag tag = this.getPersistentData();
         tag.putDouble("MaxTime", MAX_FLIGHT_TIME_TICKS);
@@ -131,6 +126,7 @@ public class HydraWhitePhosphorusRocketProjectileEntity extends AbstractArrow im
 
     private void spawnFlightParticles() {
         Level level = this.level();
+        if (!level.isClientSide) return;
         SimpleParticleType campSmoke = CrustyChunksModParticleTypes.CAMP_SMOKE.get();
         SimpleParticleType rocketFlame = CrustyChunksModParticleTypes.ROCKET_FLAME.get();
         RandomSource random = this.random;

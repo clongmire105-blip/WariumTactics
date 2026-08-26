@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "IFI",
+    " P "
+  ],
+  "key": {
+    "I": { "item": "wariumtactics:illumination_powder" },
+    "F": { "item": "crusty_chunks:flare_charge" },
+    "P": { "item": "minecraft:gunpowder" }
+  },
+  "result": { "item": "wariumtactics:illumination_flare_charge", "count": 1 }
+}

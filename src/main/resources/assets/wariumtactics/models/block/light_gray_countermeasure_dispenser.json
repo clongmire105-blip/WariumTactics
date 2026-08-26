@@ -1,0 +1,13 @@
+{
+  "parent": "block/cube",
+  "textures": {
+    "down": "valkyrien_warium:block/light_gray_aluminum_plating",
+    "up": "valkyrien_warium:block/light_gray_aluminum_plating",
+    "north": "crusty_chunks:block/flarepile2",
+    "east": "valkyrien_warium:block/light_gray_aluminum_plating",
+    "south": "valkyrien_warium:block/light_gray_aluminum_plating",
+    "west": "valkyrien_warium:block/light_gray_aluminum_plating",
+    "particle": "valkyrien_warium:block/light_gray_aluminum_plating"
+  },
+  "render_type": "solid"
+}

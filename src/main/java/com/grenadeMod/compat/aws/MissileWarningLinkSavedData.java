@@ -49,6 +49,25 @@ public class MissileWarningLinkSavedData extends SavedData {
         }
     }
 
+    public void remapPositions(Set<BlockPos> moved, BlockPos delta) {
+        if (moved == null || moved.isEmpty() || delta == null) return;
+        Map<BlockPos, Set<BlockPos>> remapped = new HashMap<>();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : links.entrySet()) {
+            BlockPos control = remap(entry.getKey(), moved, delta);
+            Set<BlockPos> warnings = remapped.computeIfAbsent(control, ignored -> new HashSet<>());
+            for (BlockPos warning : entry.getValue()) {
+                warnings.add(remap(warning, moved, delta));
+            }
+        }
+        links.clear();
+        links.putAll(remapped);
+        setDirty();
+    }
+
+    private static BlockPos remap(BlockPos pos, Set<BlockPos> moved, BlockPos delta) {
+        return moved.contains(pos) ? pos.offset(delta) : pos;
+    }
+
     public void pruneInvalidFor(ServerLevel level, BlockPos controlPos) {
         Set<BlockPos> warnings = links.get(controlPos);
         if (warnings == null) return;

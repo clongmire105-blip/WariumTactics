@@ -12,6 +12,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Vector3dc;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.core.api.ships.Ship;
+import org.joml.primitives.AABBdc;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
 
@@ -35,28 +37,11 @@ public final class ModularRadarSnapshotBuilder {
     public static final double SMALL_RADAR_RANGE = 2000.0D;
 
     private static final Map<String, CachedRadarPos> SMALL_RADAR_BY_CONTROL = new ConcurrentHashMap<>();
+    private static final Map<String, CachedRadarPos> MODULAR_RADAR_BY_CONTROL = new ConcurrentHashMap<>();
+    private static final Map<String, Long> LOCKED_TARGET_SHIP_BY_SLOT = new ConcurrentHashMap<>();
 
-    /**
-     * Runtime control-node kill switch for the NOSE RADAR HUD.
-     *
-     * On VS ships, the small radar block entity can be ticked in shipyard coordinates while the
-     * player interaction/toggle path may occur through the mounted ship interaction path. Keeping
-     * an explicit control-node keyed disabled state prevents the radar tick cache from immediately
-     * resurrecting the HUD after the player has switched the radar display off.
-     */
-    private static final Map<String, Boolean> NOSE_RADAR_HUD_DISABLED_BY_CONTROL = new ConcurrentHashMap<>();
     private static final long SMALL_RADAR_CACHE_TTL_TICKS = 100L;
-
-    /**
-     * WariumTactics-only HUD toggle for the pilot NOSE RADAR panel.
-     *
-     * WariumVS's small radar procedure does not store Range/FOV on the small radar block itself;
-     * it hardcodes 2000 m / 90 degrees in RadarscriptProcedure. That means our old fallback
-     * treated a linked small radar as online even when the pilot-facing HUD screen had been
-     * intentionally toggled off. This explicit key gives the HUD a stable on/off state that
-     * works for radars mounted on VS shipyard grids as well as normal world blocks.
-     */
-    public static final String NBT_NOSE_RADAR_HUD_ENABLED = "wariumtactics_nose_radar_hud_enabled";
+    private static final double TARGET_RESOLVE_RADIUS = 128.0D;
 
     public static boolean isModularRadarCore(BlockState state) {
         if (state == null) return false;
@@ -70,69 +55,47 @@ public final class ModularRadarSnapshotBuilder {
         return VW_SMALL_RADAR.equals(id) || CC_SMALL_RADAR.equals(id);
     }
 
-    public static boolean isNoseRadarHudEnabled(CompoundTag tag) {
-        // Default to ON for existing worlds so a normal linked small radar still shows the panel.
-        // Any explicit false disables the NOSE RADAR HUD immediately.
-        if (tag == null) return true;
-        if (tag.contains(NBT_NOSE_RADAR_HUD_ENABLED)) return tag.getBoolean(NBT_NOSE_RADAR_HUD_ENABLED);
-
-        // Compatibility with earlier/experimental names and common Warium-style toggles.
-        if (tag.contains("NoseRadarHudEnabled")) return tag.getBoolean("NoseRadarHudEnabled");
-        if (tag.contains("SmallRadarHudEnabled")) return tag.getBoolean("SmallRadarHudEnabled");
-        if (tag.contains("RadarHudEnabled")) return tag.getBoolean("RadarHudEnabled");
-        if (tag.contains("RadarEnabled")) return tag.getBoolean("RadarEnabled");
-        if (tag.contains("Enabled")) return tag.getBoolean("Enabled");
-
-        return true;
-    }
-
-    public static void setNoseRadarHudEnabled(BlockEntity radarBe, boolean enabled) {
-        if (radarBe == null) return;
-        radarBe.getPersistentData().putBoolean(NBT_NOSE_RADAR_HUD_ENABLED, enabled);
-        radarBe.setChanged();
-    }
-
-    /**
-     * Sets the NOSE RADAR HUD toggle and mirrors it into a control-node cache.
-     * Returns the linked control node, if the radar has one.
-     */
-    public static BlockPos setNoseRadarHudEnabled(ServerLevel level, BlockPos radarPos, boolean enabled) {
-        if (level == null || radarPos == null || !level.isLoaded(radarPos)) return null;
-        BlockEntity radarBe = level.getBlockEntity(radarPos);
-        if (radarBe == null) return null;
-
-        CompoundTag radarTag = radarBe.getPersistentData();
-        radarTag.putBoolean(NBT_NOSE_RADAR_HUD_ENABLED, enabled);
-        // Compatibility keys for older test builds. Keep them in sync so no stale false/true key wins.
-        radarTag.putBoolean("NoseRadarHudEnabled", enabled);
-        radarTag.putBoolean("SmallRadarHudEnabled", enabled);
-        radarTag.putBoolean("RadarHudEnabled", enabled);
-        radarBe.setChanged();
-
-        BlockPos controlPos = readControlPos(radarTag);
-        if (controlPos != null) {
-            setNoseRadarHudEnabledForControl(level, controlPos, enabled);
-        }
-        return controlPos;
-    }
-
-    public static void setNoseRadarHudEnabledForControl(ServerLevel level, BlockPos controlPos, boolean enabled) {
-        if (level == null || controlPos == null) return;
-        String key = cacheKey(level, controlPos);
-        if (enabled) {
-            NOSE_RADAR_HUD_DISABLED_BY_CONTROL.remove(key);
-        } else {
-            NOSE_RADAR_HUD_DISABLED_BY_CONTROL.put(key, Boolean.TRUE);
-            SMALL_RADAR_BY_CONTROL.remove(key);
-        }
-    }
-
-    private static boolean isNoseRadarHudDisabledForControl(ServerLevel level, BlockPos controlPos) {
-        return level != null && controlPos != null && Boolean.TRUE.equals(NOSE_RADAR_HUD_DISABLED_BY_CONTROL.get(cacheKey(level, controlPos)));
-    }
-
     public static ModularRadarSnapshot build(ServerLevel level, BlockPos radarPos) {
         return build(level, radarPos, 0);
+    }
+
+    public static void rememberModularRadarIfLinked(ServerLevel level, BlockPos radarPos, BlockState radarState) {
+        if (level == null || radarPos == null || radarState == null || !isModularRadarCore(radarState)) return;
+        if (!level.isLoaded(radarPos)) return;
+
+        BlockEntity radarBe = level.getBlockEntity(radarPos);
+        if (radarBe == null) return;
+
+        BlockPos controlPos = readControlPos(radarBe.getPersistentData());
+        if (controlPos == null) return;
+
+        MODULAR_RADAR_BY_CONTROL.put(cacheKey(level, controlPos), new CachedRadarPos(radarPos.immutable(), level.getGameTime()));
+    }
+
+    public static ModularRadarSnapshot buildModularRadarForControl(ServerLevel level, BlockPos controlPos, int selectedSlot) {
+        if (level == null || controlPos == null) {
+            return ModularRadarSnapshot.empty(controlPos);
+        }
+
+        CachedRadarPos cached = MODULAR_RADAR_BY_CONTROL.get(cacheKey(level, controlPos));
+        if (cached == null || level.getGameTime() - cached.lastSeenTick > SMALL_RADAR_CACHE_TTL_TICKS) {
+            return ModularRadarSnapshot.empty(controlPos);
+        }
+
+        ModularRadarSnapshot exact = build(level, cached.radarPos, selectedSlot);
+        if (!exact.validRadar()) {
+            MODULAR_RADAR_BY_CONTROL.remove(cacheKey(level, controlPos), cached);
+            return ModularRadarSnapshot.empty(controlPos);
+        }
+
+        return exact;
+    }
+
+    public static boolean isCachedModularRadarForControl(ServerLevel level, BlockPos controlPos, BlockPos radarPos) {
+        if (level == null || controlPos == null || radarPos == null) return false;
+        CachedRadarPos cached = MODULAR_RADAR_BY_CONTROL.get(cacheKey(level, controlPos));
+        if (cached == null || level.getGameTime() - cached.lastSeenTick > SMALL_RADAR_CACHE_TTL_TICKS) return false;
+        return cached.radarPos.equals(radarPos);
     }
 
     public static ModularRadarSnapshot build(ServerLevel level, BlockPos radarPos, int selectedSlot) {
@@ -197,12 +160,23 @@ public final class ModularRadarSnapshotBuilder {
         if (controlPos == null) return;
 
         String key = cacheKey(level, controlPos);
-        if (!isNoseRadarHudEnabled(radarTag) || isNoseRadarHudDisabledForControl(level, controlPos)) {
-            SMALL_RADAR_BY_CONTROL.remove(key);
-            return;
-        }
-
         SMALL_RADAR_BY_CONTROL.put(key, new CachedRadarPos(radarPos.immutable(), level.getGameTime()));
+    }
+
+    public static void tickMountedRadarLocks(ServerLevel level) {
+        if (level == null || (level.getGameTime() & 1L) != 0L) return;
+        refreshMountedRadarMap(level, SMALL_RADAR_BY_CONTROL);
+        refreshMountedRadarMap(level, MODULAR_RADAR_BY_CONTROL);
+    }
+
+    public static List<BlockPos> cachedRadarsForControl(ServerLevel level, BlockPos controlPos) {
+        if (level == null || controlPos == null) return List.of();
+        String key = cacheKey(level, controlPos);
+        long now = level.getGameTime();
+        List<BlockPos> positions = new ArrayList<>(2);
+        addFreshCachedPosition(positions, SMALL_RADAR_BY_CONTROL.get(key), now);
+        addFreshCachedPosition(positions, MODULAR_RADAR_BY_CONTROL.get(key), now);
+        return List.copyOf(positions);
     }
 
     public static ModularRadarSnapshot buildSmallRadarForControl(ServerLevel level, BlockPos controlPos, int selectedSlot) {
@@ -211,10 +185,6 @@ public final class ModularRadarSnapshotBuilder {
 
     public static ModularRadarSnapshot buildSmallRadarForControl(ServerLevel level, BlockPos controlPos, int selectedSlot, Entity viewer) {
         if (level == null || controlPos == null) {
-            return ModularRadarSnapshot.empty(controlPos);
-        }
-
-        if (isNoseRadarHudDisabledForControl(level, controlPos)) {
             return ModularRadarSnapshot.empty(controlPos);
         }
 
@@ -248,22 +218,6 @@ public final class ModularRadarSnapshotBuilder {
         }
 
         CompoundTag radarTag = radarBe.getPersistentData();
-        if (!isNoseRadarHudEnabled(radarTag)) {
-            return new ModularRadarSnapshot(
-                    radarPos,
-                    true,
-                    false,
-                    1,
-                    0.0D,
-                    radarPos.getX() + 0.5D,
-                    radarPos.getY() + 0.5D,
-                    radarPos.getZ() + 0.5D,
-                    0.0D,
-                    -1.0D,
-                    List.of()
-            );
-        }
-
         boolean functional = smallRadarFunctional(radarTag);
         double range = functional ? smallRadarRange(radarTag) : 0.0D;
         BlockPos controlPos = readControlPos(radarTag);
@@ -273,10 +227,6 @@ public final class ModularRadarSnapshotBuilder {
         if (expectedControlPos != null && !expectedControlPos.equals(controlPos)) {
             return ModularRadarSnapshot.empty(radarPos);
         }
-        if (isNoseRadarHudDisabledForControl(level, controlPos)) {
-            return ModularRadarSnapshot.empty(controlPos);
-        }
-
         Vec3 radarWorld = worldPosForRadar(level, radarPos);
         Vec3 forward = worldForward(level, radarPos, radarState);
         Vec3 radarVelocity = shipVelocityAt(level, radarPos);
@@ -355,7 +305,7 @@ public final class ModularRadarSnapshotBuilder {
     }
 
     private static boolean smallRadarFunctional(CompoundTag tag) {
-        return isNoseRadarHudEnabled(tag) && smallRadarFov(tag) > 0.0D && smallRadarRange(tag) > 0.0D;
+        return smallRadarFov(tag) > 0.0D && smallRadarRange(tag) > 0.0D;
     }
 
     private static double smallRadarFov(CompoundTag tag) {
@@ -433,6 +383,135 @@ public final class ModularRadarSnapshotBuilder {
         if (tag.contains(doubleString)) return safeDouble(tag, doubleString);
 
         return fallback;
+    }
+
+    private static void refreshMountedRadarMap(ServerLevel level, Map<String, CachedRadarPos> radarMap) {
+        String dimensionPrefix = level.dimension().location() + ":";
+        long now = level.getGameTime();
+
+        for (Map.Entry<String, CachedRadarPos> entry : radarMap.entrySet()) {
+            if (!entry.getKey().startsWith(dimensionPrefix)) continue;
+
+            CachedRadarPos cached = entry.getValue();
+            if (now - cached.lastSeenTick > SMALL_RADAR_CACHE_TTL_TICKS
+                    || !level.hasChunkAt(cached.radarPos)) {
+                radarMap.remove(entry.getKey(), cached);
+                continue;
+            }
+
+            LoadedServerShip radarShip = VSGameUtilsKt.getLoadedShipManagingPos(level, cached.radarPos);
+            if (radarShip == null) continue;
+
+            BlockEntity radarBe = level.getBlockEntity(cached.radarPos);
+            if (radarBe == null) continue;
+            BlockPos controlPos = readControlPos(radarBe.getPersistentData());
+            if (controlPos == null || !level.hasChunkAt(controlPos)) continue;
+
+            BlockEntity controlBe = level.getBlockEntity(controlPos);
+            if (controlBe == null) continue;
+            CompoundTag controlTag = controlBe.getPersistentData();
+
+            int slot = clamp((int) Math.round(safeDouble(controlTag, "SelectedTarget")), 0, MAX_SCAN_SLOTS);
+            if (slot <= 0 || readSlotDouble(controlTag, "TargetConfirmation", slot, 0.0D) <= 0.0D) {
+                continue;
+            }
+
+            double x = readSlotDouble(controlTag, "TargetX", slot, Double.NaN);
+            double y = readSlotDouble(controlTag, "TargetY", slot, Double.NaN);
+            double z = readSlotDouble(controlTag, "TargetZ", slot, Double.NaN);
+            if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) continue;
+
+            String lockKey = cacheKey(level, controlPos) + ":" + slot;
+            Ship targetShip = findTrackedTargetShip(level, lockKey, radarShip.getId(), new Vec3(x, y, z));
+            if (targetShip == null) {
+                LOCKED_TARGET_SHIP_BY_SLOT.remove(lockKey);
+                continue;
+            }
+
+            AABBdc bounds = targetShip.getWorldAABB();
+            if (bounds == null) continue;
+            double targetX = (bounds.minX() + bounds.maxX()) * 0.5D;
+            double targetY = (bounds.minY() + bounds.maxY()) * 0.5D;
+            double targetZ = (bounds.minZ() + bounds.maxZ()) * 0.5D;
+
+            writeSlotDouble(controlTag, "TargetX", slot, targetX);
+            writeSlotDouble(controlTag, "TargetY", slot, targetY);
+            writeSlotDouble(controlTag, "TargetZ", slot, targetZ);
+
+            if (targetShip instanceof LoadedServerShip loadedTarget) {
+                Vector3dc velocity = loadedTarget.getVelocity();
+                if (velocity != null) {
+                    writeSlotDouble(controlTag, "TMX", slot, velocity.x() / 20.0D);
+                    writeSlotDouble(controlTag, "TMY", slot, velocity.y() / 20.0D);
+                    writeSlotDouble(controlTag, "TMZ", slot, velocity.z() / 20.0D);
+                }
+            }
+            controlBe.setChanged();
+        }
+    }
+
+    private static Ship findTrackedTargetShip(ServerLevel level,
+                                              String lockKey,
+                                              long ownShipId,
+                                              Vec3 currentTarget) {
+        Long trackedId = LOCKED_TARGET_SHIP_BY_SLOT.get(lockKey);
+        Ship nearest = null;
+        double nearestDistanceSqr = TARGET_RESOLVE_RADIUS * TARGET_RESOLVE_RADIUS;
+
+        try {
+            for (Object raw : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
+                if (!(raw instanceof Ship ship) || ship.getId() == ownShipId) continue;
+                if (trackedId != null && ship.getId() == trackedId) {
+                    AABBdc trackedBounds = ship.getWorldAABB();
+                    if (trackedBounds != null
+                            && distanceToBoundsSqr(currentTarget, trackedBounds)
+                            <= TARGET_RESOLVE_RADIUS * TARGET_RESOLVE_RADIUS) {
+                        return ship;
+                    }
+                    trackedId = null;
+                    LOCKED_TARGET_SHIP_BY_SLOT.remove(lockKey);
+                }
+                if (trackedId != null) continue;
+
+                AABBdc bounds = ship.getWorldAABB();
+                if (bounds == null) continue;
+                double distanceSqr = distanceToBoundsSqr(currentTarget, bounds);
+                if (distanceSqr <= nearestDistanceSqr) {
+                    nearestDistanceSqr = distanceSqr;
+                    nearest = ship;
+                }
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+
+        if (nearest != null) {
+            LOCKED_TARGET_SHIP_BY_SLOT.put(lockKey, nearest.getId());
+        }
+        return nearest;
+    }
+
+    private static double distanceToBoundsSqr(Vec3 point, AABBdc bounds) {
+        double closestX = Math.max(bounds.minX(), Math.min(point.x, bounds.maxX()));
+        double closestY = Math.max(bounds.minY(), Math.min(point.y, bounds.maxY()));
+        double closestZ = Math.max(bounds.minZ(), Math.min(point.z, bounds.maxZ()));
+        return point.distanceToSqr(closestX, closestY, closestZ);
+    }
+
+    private static void addFreshCachedPosition(List<BlockPos> positions,
+                                               CachedRadarPos cached,
+                                               long now) {
+        if (cached != null && now - cached.lastSeenTick <= SMALL_RADAR_CACHE_TTL_TICKS) {
+            positions.add(cached.radarPos);
+        }
+    }
+
+    private static void writeSlotDouble(CompoundTag tag, String prefix, int slot, double value) {
+        String plain = prefix + slot;
+        String decimal = prefix + String.format(Locale.ROOT, "%.1f", (double) slot);
+        String doubleString = prefix + Double.toString((double) slot);
+        String key = tag.contains(plain) ? plain : tag.contains(decimal) ? decimal : doubleString;
+        tag.putDouble(key, value);
     }
 
     private static boolean safeBool(CompoundTag tag, String key) {

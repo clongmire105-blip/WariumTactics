@@ -5,10 +5,8 @@ import com.wariumapi.ballistics.ImpactContext;
 import com.wariumapi.event.ProjectileImpactEvent;
 import net.mcreator.crustychunks.entity.RocketEntity;
 import net.mcreator.crustychunks.entity.StrikeSpearProjectileEntity;
-import net.mcreator.crustychunks.procedures.GiantExplosionProcedure;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.Level.ExplosionInteraction;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -50,8 +48,8 @@ public final class HeavyStrikeWarheadImpactHandler {
 
         Vec3 hit = ctx.hitPos();
 
-        // Payload: match CrustyChunks "Block Buster" impact (GiantExplosionProcedure)
-        GiantExplosionProcedure.execute(level, hit.x, hit.y, hit.z);
+        // Payload: match Warium's block-buster scale.
+        WariumExplosionCompat.giant(level, hit.x, hit.y, hit.z);
 
         // Ensure the projectile is gone.
         proj.discard();

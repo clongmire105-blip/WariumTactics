@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "wariumtactics:tv_ordinance_missile",
+    "wariumtactics:tv_ordinance_bomb",
+    "wariumtactics:mine_cluster_rocket",
+    "wariumtactics:mine_cluster_bomb",
+    "wariumtactics:strike_ordinance_missile"
+  ]
+}

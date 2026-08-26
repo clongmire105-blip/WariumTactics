@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "PAP",
+    " I "
+  ],
+  "key": {
+    "I": { "item": "wariumtactics:illumination_powder" },
+    "P": { "item": "minecraft:paper" },
+    "A": { "item": "crusty_chunks:artillery_shell" }
+  },
+  "result": { "item": "wariumtactics:illumination_artillery_shell", "count": 1 }
+}

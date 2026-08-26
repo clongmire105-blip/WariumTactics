@@ -1,6 +1,8 @@
 package com.grenadeMod.compat.weapon;
 
 import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.compat.laserdesignator.LaserDesignationWeaponSupport;
+import com.grenadeMod.compat.laserdesignator.LaserTargetHudSnapshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -37,7 +39,12 @@ public class RequestWeaponHudC2SPacket {
 
             int radarTargets = WeaponHudService.readRadarTargetCount(level, control);
             List<String> lines = WeaponHudService.buildWeaponLines(level, control, msg.channel);
-            ModNetworking.sendToPlayer(sp, new WeaponHudS2CPacket(control, msg.channel, radarTargets, lines));
+            boolean laserCapable = LaserDesignationWeaponSupport.hasLinkedHeavyStrikeOrdnance(level, control, msg.channel);
+            int selectedLaserSlot = LaserDesignationWeaponSupport.readSelectedTargetSlot(sp.getVehicle());
+            List<LaserTargetHudSnapshot> laserTargets = LaserDesignationWeaponSupport.buildHudTargets(level, control, msg.channel, selectedLaserSlot);
+            float turretAngle = WeaponHudService.readRelativeTurretAngle(level, control, msg.channel);
+            ModNetworking.sendToPlayer(sp, new WeaponHudS2CPacket(control, msg.channel, radarTargets,
+                    lines, laserCapable, laserTargets, turretAngle));
         });
         ctx.get().setPacketHandled(true);
     }

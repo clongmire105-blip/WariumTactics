@@ -5,6 +5,11 @@
     "crusty_chunks:small_petrol_engine",
     "crusty_chunks:medium_diesel_engine",
     "crusty_chunks:small_diesel_engine",
-    "valkyrien_warium:propeller"
+    "valkyrien_warium:propeller",
+    "wariumtactics:double_autocannon_barrel_slab",
+    "wariumtactics:aluminum_autocannon_barrel_slab",
+    "wariumtactics:aluminum_double_autocannon_barrel_slab",
+    "wariumtactics:vertical_double_autocannon_barrel_slab",
+    "wariumtactics:vertical_aluminum_double_autocannon_barrel_slab"
   ]
 }

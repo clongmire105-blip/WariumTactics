@@ -87,16 +87,16 @@ public class CameraControlCardItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
 
-        // Must be seated / riding something.
-        if (!sp.isPassenger()) {
-            sp.displayClientMessage(net.minecraft.network.chat.Component.literal("You must be seated to use the camera."), true);
-            return InteractionResultHolder.pass(stack);
-        }
-
-        // Toggle off if already viewing.
+        // Toggle off first. A seat desync must never prevent the player from escaping camera view.
         if (RsCameraViewState.isViewing(sp)) {
             RsCameraViewState.stopViewing(sp);
             return InteractionResultHolder.success(stack);
+        }
+
+        // Starting a view still requires the player to be seated / riding something.
+        if (!sp.isPassenger()) {
+            sp.displayClientMessage(net.minecraft.network.chat.Component.literal("You must be seated to use the camera."), true);
+            return InteractionResultHolder.pass(stack);
         }
 
         BlockPos linkPos = getLinkedPos(stack);

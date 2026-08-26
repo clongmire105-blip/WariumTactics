@@ -38,6 +38,7 @@ public final class MissileWarningHudService {
 
     private static final double DETECTION_RADIUS = 200.0D;
     private static final long CACHE_TTL_TICKS = 40L;
+    private static final long WARNING_SCAN_INTERVAL_TICKS = 4L;
 
     private static final Map<WarningKey, CachedWarning> WARNING_CACHE = new ConcurrentHashMap<>();
 
@@ -46,15 +47,16 @@ public final class MissileWarningHudService {
         if (!(world instanceof ServerLevel level) || warningPos == null) return;
         if (!isAdvancedWarningSystem(level.getBlockState(warningPos))) return;
 
-        Vec3 sensorWorld = worldPosForSensor(level, warningPos);
         long now = level.getGameTime();
-        CachedWarning best = computeCurrentWarning(level, warningPos, sensorWorld, now);
         WarningKey key = new WarningKey(level.dimension().location(), warningPos.immutable());
-        if (best.urgency() > 0) {
-            WARNING_CACHE.put(key, best);
-        } else {
-            WARNING_CACHE.remove(key);
-        }
+        CachedWarning previous = WARNING_CACHE.get(key);
+        if (previous != null && now - previous.tick() < WARNING_SCAN_INTERVAL_TICKS) return;
+
+        Vec3 sensorWorld = worldPosForSensor(level, warningPos);
+        CachedWarning best = computeCurrentWarning(level, warningPos, sensorWorld, now);
+        // Cache clear scans too. Otherwise an idle warning system repeats the full
+        // 400-block entity query for every HUD request and every native block tick.
+        WARNING_CACHE.put(key, best);
     }
 
     public static MissileWarningHudSnapshot buildForControl(ServerLevel level, BlockPos controlPos) {
@@ -72,12 +74,14 @@ public final class MissileWarningHudService {
             if (!level.hasChunkAt(warningPos)) continue;
             if (!isAdvancedWarningSystem(level.getBlockState(warningPos))) continue;
 
-            // Refresh once on request as a safety net. The normal path is still the native warning tick
-            // mixin, but this prevents a stale empty cache from hiding a valid warning between ticks.
-            recordWarningTick(level, warningPos);
-
             WarningKey key = new WarningKey(level.dimension().location(), warningPos);
             CachedWarning cached = WARNING_CACHE.get(key);
+            // Refresh only stale/missing entries; recordWarningTick applies its own
+            // short scan throttle for native ticks and concurrent HUD requests.
+            if (cached == null || now - cached.tick() >= WARNING_SCAN_INTERVAL_TICKS) {
+                recordWarningTick(level, warningPos);
+                cached = WARNING_CACHE.get(key);
+            }
             if (cached == null || now - cached.tick() > CACHE_TTL_TICKS) continue;
 
             if (cached.urgency() > best.urgency()

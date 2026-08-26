@@ -1,0 +1,31 @@
+{
+  "name": "Mosquito Rockets",
+  "icon": "wariumtactics:hydra_rocket_pod",
+  "category": "wariumtactics:ordnance",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:hydra_rocket_pod",
+      "title": "Rocket Pod",
+      "text": "The Mosquito Rocket Pod is a vehicle-mounted launcher for small rockets. Use it for saturation fire, light vehicles, and soft targets."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:hydra_rocket_pod",
+      "text": "Rocket pods pair well with a camera or sighting station. Keep the launcher aligned with the platform's intended attack direction."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:hydra_rocket",
+      "title": "HE Rocket",
+      "text": "Standard Mosquito rockets provide direct explosive fire."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:hydra_wp_rocket",
+      "title": "WP Rocket",
+      "text": "White-phosphorus rockets trade pure impact for smoke/fire area effects. Use them to screen, mark, or force movement."
+    }
+  ]
+}

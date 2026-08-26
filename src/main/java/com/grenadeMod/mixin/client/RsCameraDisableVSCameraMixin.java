@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -34,7 +35,7 @@ public abstract class RsCameraDisableVSCameraMixin {
         require = 0
     )
     private boolean rs$disableDraggedCamera(org.valkyrienskies.mod.common.util.EntityDraggingInformation info) {
-        if (RsCameraClientState.isViewing()) {
+        if (RsCameraClientState.isViewing() || TvMissileClientState.isViewing()) {
             return false;
         }
         return info.isEntityBeingDraggedByAShip();
@@ -50,7 +51,7 @@ public abstract class RsCameraDisableVSCameraMixin {
         require = 0
     )
     private org.valkyrienskies.mod.common.entity.ShipMountedToData rs$disableMountedShipData(net.minecraft.world.entity.Entity entity, java.lang.Float partialTick) {
-        if (RsCameraClientState.isViewing()) {
+        if (RsCameraClientState.isViewing() || TvMissileClientState.isViewing()) {
             return null;
         }
         return org.valkyrienskies.mod.common.VSGameUtilsKt.getShipMountedToData(entity, partialTick);

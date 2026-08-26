@@ -127,7 +127,7 @@ public class RsCameraAimLinkC2SPacket {
                 ModNetworking.sendToPlayer(sp, new RsCameraLinkFeedbackS2CPacket(p2, 20));
             }
 
-            Component ok = Component.literal("Linked Successfully!").withStyle(ChatFormatting.GOLD);
+            Component ok = Component.literal("Link Succesful!").withStyle(ChatFormatting.GOLD);
             ModNetworking.sendToPlayer(sp, new RsCameraLinkFeedbackS2CPacket(ok, 40));
         });
         ctx.get().setPacketHandled(true);

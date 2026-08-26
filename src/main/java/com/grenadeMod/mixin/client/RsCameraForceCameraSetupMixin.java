@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import com.grenadeMod.compat.client.ValkyrienSkiesClientHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.ModList;
@@ -43,6 +44,9 @@ public abstract class RsCameraForceCameraSetupMixin {
     private static Entity rs$getRemoteCamEntity() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.level == null) return null;
+        if (TvMissileClientState.isViewing()) {
+            return TvMissileClientState.getOrCreateCameraEntity(mc);
+        }
         int id = RsCameraClientState.getCameraEntityId();
         if (id < 0) return null;
         return mc.level.getEntity(id);
@@ -53,7 +57,7 @@ public abstract class RsCameraForceCameraSetupMixin {
         at = @At("TAIL")
     )
     private void rs$forceSetup(BlockGetter level, Entity ignored, boolean detached, boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
-        if (!RsCameraClientState.isViewing()) return;
+        if (!RsCameraClientState.isViewing() && !TvMissileClientState.isViewing()) return;
 
         Entity remote = rs$getRemoteCamEntity();
         if (remote == null) return;
@@ -66,7 +70,7 @@ public abstract class RsCameraForceCameraSetupMixin {
         Vec3 eyeW = eyeSY;
         try {
             Minecraft mc = Minecraft.getInstance();
-            if (mc != null && mc.level != null && ModList.get().isLoaded("valkyrienskies")) {
+            if (mc != null && mc.level != null && ModList.get().isLoaded("valkyrienskies") && !TvMissileClientState.isViewing()) {
                 eyeW = ValkyrienSkiesClientHelper.toWorldRenderCoordinates(mc.level, eyeSY);
             }
         } catch (Throwable t) {}

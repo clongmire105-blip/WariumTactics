@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " I ",
+    "PMP",
+    " I "
+  ],
+  "key": {
+    "I": { "item": "wariumtactics:illumination_powder" },
+    "P": { "item": "minecraft:paper" },
+    "M": { "item": "crusty_chunks:mortar_shell" }
+  },
+  "result": { "item": "wariumtactics:illumination_mortar_shell", "count": 1 }
+}

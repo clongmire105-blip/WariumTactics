@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "wariumtactics:block/claymore"
+    },
+    "facing=east": {
+      "model": "wariumtactics:block/claymore",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "wariumtactics:block/claymore",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "wariumtactics:block/claymore",
+      "y": 270
+    }
+  }
+}

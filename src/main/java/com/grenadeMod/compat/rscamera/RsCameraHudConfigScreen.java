@@ -1,6 +1,7 @@
 package com.grenadeMod.compat.rscamera;
 
 import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.compat.laserdesignator.LaserFrequency;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -13,10 +14,11 @@ import net.minecraft.network.chat.Component;
 public class RsCameraHudConfigScreen extends Screen {
 
     private static final int PANEL_W = 260;
-    private static final int PANEL_H = 196;
+    private static final int PANEL_H = 228;
 
     private final BlockPos cameraPos;
     private EditBox input;
+    private EditBox laserFrequencyInput;
     private Button hudEnabledToggle;
     private Button nightVisionToggle;
     private Button mountModeToggle;
@@ -25,6 +27,8 @@ public class RsCameraHudConfigScreen extends Screen {
     private boolean valid = true;
     private boolean hudEnabled = true;
     private boolean nightVision = false;
+    private boolean hasLaserDesignator = false;
+    private int laserFrequency = LaserFrequency.DEFAULT_HZ;
     private RsCameraBlockEntity.CameraMountMode mountMode = RsCameraBlockEntity.CameraMountMode.TOP;
 
     public RsCameraHudConfigScreen(BlockPos cameraPos) {
@@ -51,6 +55,8 @@ public class RsCameraHudConfigScreen extends Screen {
                     hudEnabled = rbe.isHudEnabled();
                     nightVision = rbe.isNightVisionEnabled();
                     mountMode = rbe.getMountMode();
+                    hasLaserDesignator = rbe.hasLaserDesignatorUpgrade();
+                    laserFrequency = rbe.getLaserFrequency();
                 }
             }
         } catch (Throwable ignored) {
@@ -70,27 +76,35 @@ public class RsCameraHudConfigScreen extends Screen {
         this.input.setResponder(s -> updateParse());
         this.addRenderableWidget(this.input);
 
+        this.laserFrequencyInput = new EditBox(this.font, px + 96, py + 100, PANEL_W - 106, 20,
+                Component.literal("Laser FM frequency in Hz"));
+        this.laserFrequencyInput.setMaxLength(9);
+        this.laserFrequencyInput.setFilter(value -> value.isEmpty() || value.chars().allMatch(Character::isDigit));
+        this.laserFrequencyInput.setValue(Integer.toString(laserFrequency));
+        this.laserFrequencyInput.setVisible(hasLaserDesignator);
+        this.addRenderableWidget(this.laserFrequencyInput);
+
         // HUD toggle
         this.hudEnabledToggle = this.addRenderableWidget(Button.builder(hudEnabledLabel(), b -> {
             this.hudEnabled = !this.hudEnabled;
             this.hudEnabledToggle.setMessage(hudEnabledLabel());
-        }).bounds(px + 10, py + 100, PANEL_W - 20, 20).build());
+        }).bounds(px + 10, py + 126, PANEL_W - 20, 20).build());
 
         // Night vision toggle (green TV stacked shader)
         this.nightVisionToggle = this.addRenderableWidget(Button.builder(nightVisionLabel(), b -> {
             this.nightVision = !this.nightVision;
             this.nightVisionToggle.setMessage(nightVisionLabel());
-        }).bounds(px + 10, py + 122, PANEL_W - 20, 20).build());
+        }).bounds(px + 10, py + 148, PANEL_W - 20, 20).build());
 
         // Camera mount position
         this.mountModeToggle = this.addRenderableWidget(Button.builder(mountModeLabel(), b -> {
             this.mountMode = this.mountMode.next();
             this.mountModeToggle.setMessage(mountModeLabel());
-        }).bounds(px + 10, py + 144, PANEL_W - 20, 20).build());
+        }).bounds(px + 10, py + 170, PANEL_W - 20, 20).build());
 
         // Done / Cancel
         int btnW = 80;
-        int btnY = py + 168;
+        int btnY = py + 198;
         this.addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> trySendAndClose())
                 .bounds(px + (PANEL_W / 2) - btnW - 6, btnY, btnW, 20)
                 .build());
@@ -117,7 +131,15 @@ public class RsCameraHudConfigScreen extends Screen {
     private void trySendAndClose() {
         updateParse();
         if (!valid) return;
-        ModNetworking.INSTANCE.sendToServer(new SetRsCameraHudConfigC2SPacket(cameraPos, parsedColor, hudEnabled, nightVision, mountMode));
+        if (hasLaserDesignator) {
+            try {
+                laserFrequency = LaserFrequency.sanitize(Integer.parseInt(laserFrequencyInput.getValue()));
+            } catch (NumberFormatException ignored) {
+                return;
+            }
+        }
+        ModNetworking.INSTANCE.sendToServer(new SetRsCameraHudConfigC2SPacket(
+                cameraPos, parsedColor, hudEnabled, nightVision, mountMode, laserFrequency));
         this.onClose();
     }
 
@@ -175,8 +197,12 @@ public class RsCameraHudConfigScreen extends Screen {
 
         gg.drawString(this.font, Component.literal("Hex:"), px + 10, py + 64, 0xFFB0B0B0, false);
 
+        if (hasLaserDesignator) {
+            gg.drawString(this.font, Component.literal("Laser FM [Hz]:"), px + 10, py + 106, 0xFFB0B0B0, false);
+        }
+
         if (!valid) {
-            gg.drawString(this.font, Component.literal("Invalid color. Example: " + RsCameraHudDefaults.DEFAULT_HUD_HEX), px + 10, py + 96, 0xFFFF5555, false);
+            gg.drawString(this.font, Component.literal("Invalid color"), px + 100, py + 64, 0xFFFF5555, false);
         }
 
         super.render(gg, mouseX, mouseY, partialTick);

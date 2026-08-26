@@ -1,0 +1,32 @@
+{
+  "name": "Personal Gear",
+  "icon": "wariumtactics:heavy_combat_helmet",
+  "category": "wariumtactics:field_gear",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:heavy_combat_helmet",
+      "title": "Heavy Helmet",
+      "text": "The Heavy Combat Helmet is protective field equipment. It fits Warium Tactics' combined-arms theme: infantry still matters around vehicles."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:pocket_flashlight",
+      "title": "Flashlight",
+      "text": "The Pocket Flashlight is a simple utility light. It is useful for night maintenance, tunnels, interiors, and low-light staging."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:lighter",
+      "title": "Lighter",
+      "text": "The Lighter supports smoking items and can be used for roleplay or small utility interactions."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:cigarettes_box8",
+      "title": "Cigarettes",
+      "text": "Cigarettes are a flavor system with smoking effects and related advancements. They are not a vehicle-combat requirement."
+    }
+  ]
+}

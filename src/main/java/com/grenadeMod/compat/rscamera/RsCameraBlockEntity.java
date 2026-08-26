@@ -2,6 +2,7 @@ package com.grenadeMod.compat.rscamera;
 
 import com.grenadeMod.ModBlocks;
 import com.grenadeMod.ModItems;
+import com.grenadeMod.compat.laserdesignator.LaserFrequency;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,7 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
     private static final String NBT_CTRL_Y = "ControlY";
     private static final String NBT_CTRL_Z = "ControlZ";
     private static final String NBT_UPGRADES = "CameraUpgrades";
+    private static final String NBT_LASER_FREQUENCY = "CameraLaserFrequencyHz";
 
     private int hudColor = RsCameraHudDefaults.DEFAULT_HUD_COLOR;
     private boolean hudEnabled = true;
@@ -41,6 +43,7 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
     private java.util.UUID cameraEntityUuid = null;
     private java.util.UUID seatEntityUuid = null;
     private BlockPos linkedControlPos = null;
+    private int laserFrequency = LaserFrequency.DEFAULT_HZ;
 
     private final ItemStackHandler upgradeInventory = new ItemStackHandler(5) {
         @Override
@@ -105,6 +108,15 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
             }
         }
         return true;
+    }
+
+    public int getLaserFrequency() {
+        return LaserFrequency.sanitize(laserFrequency);
+    }
+
+    public void setLaserFrequency(int frequency) {
+        this.laserFrequency = LaserFrequency.sanitize(frequency);
+        setChanged();
     }
 
     public int getHudColor() {
@@ -239,6 +251,7 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
             tag.putInt(NBT_CTRL_Z, linkedControlPos.getZ());
         }
         tag.put(NBT_UPGRADES, upgradeInventory.serializeNBT());
+        tag.putInt(NBT_LASER_FREQUENCY, getLaserFrequency());
     }
 
     @Override
@@ -264,8 +277,16 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
             linkedControlPos = null;
         }
         if (tag.contains(NBT_UPGRADES)) {
-            upgradeInventory.deserializeNBT(tag.getCompound(NBT_UPGRADES));
+            CompoundTag upgrades = tag.getCompound(NBT_UPGRADES).copy();
+            migrateLegacySixthUpgradeSlot(upgrades);
+            upgradeInventory.deserializeNBT(upgrades);
+            if (!hasSteelHousingUpgrade()) {
+                upgradeInventory.setStackInSlot(4, ItemStack.EMPTY);
+            }
         }
+        laserFrequency = tag.contains(NBT_LASER_FREQUENCY)
+                ? LaserFrequency.sanitize(tag.getInt(NBT_LASER_FREQUENCY))
+                : LaserFrequency.DEFAULT_HZ;
         if (!hasNightVisionUpgrade()) {
             nightVisionEnabled = false;
         }
@@ -286,6 +307,7 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
             tag.putInt(NBT_CTRL_Z, linkedControlPos.getZ());
         }
         tag.put(NBT_UPGRADES, upgradeInventory.serializeNBT());
+        tag.putInt(NBT_LASER_FREQUENCY, getLaserFrequency());
         return tag;
     }
 
@@ -293,6 +315,20 @@ public class RsCameraBlockEntity extends BlockEntity implements MenuProvider {
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    private static void migrateLegacySixthUpgradeSlot(CompoundTag upgrades) {
+        if (upgrades.getInt("Size") <= 5 || !upgrades.contains("Items")) {
+            return;
+        }
+        var items = upgrades.getList("Items", 10);
+        for (int i = 0; i < items.size(); i++) {
+            CompoundTag item = items.getCompound(i);
+            if (item.getByte("Slot") == 5) {
+                item.putByte("Slot", (byte) 4);
+            }
+        }
+        upgrades.putInt("Size", 5);
     }
 
     @Override

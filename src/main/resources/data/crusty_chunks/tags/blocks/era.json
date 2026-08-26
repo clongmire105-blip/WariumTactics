@@ -1,6 +1,21 @@
 {
   "replace": false,
   "values": [
-    "wariumtactics:top_era_2"
+    "wariumtactics:offset_era_steel",
+    "wariumtactics:offset_era_yellow",
+    "wariumtactics:offset_era_brown",
+    "wariumtactics:offset_era_white",
+    "wariumtactics:offset_era_red",
+    "wariumtactics:offset_era_black",
+    "wariumtactics:offset_era_cyan",
+    "wariumtactics:offset_era_blue",
+    "wariumtactics:offset_era_orange",
+    "wariumtactics:offset_era_gray",
+    "wariumtactics:offset_era_lime",
+    "wariumtactics:offset_era_light_gray",
+    "wariumtactics:offset_era_light_blue",
+    "wariumtactics:offset_era_pink",
+    "wariumtactics:offset_era_magenta",
+    "wariumtactics:offset_era_purple"
   ]
 }

@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -13,6 +14,14 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import com.grenadeMod.compat.rscamera.RsCameraAimLinkSavedData;
+import com.grenadeMod.compat.ValkyrienSkiesHelper;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import com.grenadeMod.compat.weapon.DirectionalVerticalSlabBlock;
+import com.grenadeMod.compat.weapon.VerticalSlabType;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+import org.valkyrienskies.core.api.ships.Ship;
 
 import java.util.*;
 
@@ -30,9 +39,14 @@ public class WeaponHudService {
     private static final Set<ResourceLocation> COOLDOWN_WEAPONS = new HashSet<>();
     private static final Map<ResourceLocation, Integer> AMMO_CAP_OVERRIDE = new HashMap<>();
     private static final Map<Long, Long> LEGACY_SCAN_COOLDOWN = new HashMap<>();
+    private static final Map<Long, Long> TURRET_SCAN_COOLDOWN = new HashMap<>();
     private static final long LEGACY_SCAN_INTERVAL_TICKS = 100L;
+    private static final long TURRET_SCAN_INTERVAL_TICKS = 600L;
 
     private static final ResourceLocation AUTOCANNON_DRUM = new ResourceLocation("crusty_chunks", "autocannon_drum");
+    private static final ResourceLocation ROTATOR = new ResourceLocation("valkyrien_warium", "rotator");
+    private static final ResourceLocation VERTICAL_ROTATOR = new ResourceLocation("valkyrien_warium", "vertical_rotator");
+    private static final ResourceLocation CONTROL_SEAT = new ResourceLocation("valkyrien_warium", "control_seat");
 
     static {
         put("crusty_chunks", "light_machine_gun", "LMG");
@@ -43,6 +57,8 @@ public class WeaponHudService {
         put("crusty_chunks", "rotary_auto_cannon", "RAC");
         put("crusty_chunks", "light_autocannon", "LAC");
         put("crusty_chunks", "autocannon", "HAC");
+        put("wariumtactics", "double_autocannon_slab_wing", "QAC");
+        put("wariumtactics", "vertical_double_autocannon_slab_wing", "QAC");
 
         put("crusty_chunks", "battle_cannon_breech", "BCN");
         put("crusty_chunks", "artillerybreech", "ART");
@@ -68,7 +84,7 @@ public class WeaponHudService {
         put("crusty_chunks", "redstone_tnt", "BMB-M");
 
         put("crusty_chunks", "ordinance_core", "CORE");
-        put("wariumtactics", "drop_fuel_tank", "CORE-FT");
+        put("wariumtactics", "tv_ordinance_nose_warhead_block", "TV");
         put("crusty_chunks", "ordinance_heavy_warhead", "HE");
         put("crusty_chunks", "ordinance_incendiary_warhead", "FIR");
         put("crusty_chunks", "ordinance_kinetic_head", "KIN");
@@ -83,6 +99,14 @@ public class WeaponHudService {
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "large_rocket_pod"), 4);
         // Countermeasure launcher uses a persistent "Ammo" counter with a hard max of 12.
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "countermeasure_dispenser"), 12);
+        for (String color : new String[]{
+                "black", "blue", "brown", "cyan", "gray", "green", "light_blue", "light_gray",
+                "lime", "magenta", "orange", "pink", "purple", "red", "white", "yellow"
+        }) {
+            ResourceLocation id = new ResourceLocation("wariumtactics", color + "_countermeasure_dispenser");
+            ABBREV.put(id, "CM");
+            AMMO_CAP_OVERRIDE.put(id, 12);
+        }
 
         // Minigun uses a persistent "Ammo" counter; pick a sensible HUD cap (tweakable if you prefer).
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "minigun"), 200);
@@ -90,6 +114,8 @@ public class WeaponHudService {
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "light_autocannon"), 200);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "rotary_auto_cannon"), 200);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "autocannon"), 75);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("wariumtactics", "double_autocannon_slab_wing"), 200);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("wariumtactics", "vertical_double_autocannon_slab_wing"), 200);
 
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "light_machine_gun"), 200);
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", "machine_gun"), 200);
@@ -104,6 +130,7 @@ public class WeaponHudService {
             AMMO_CAP_OVERRIDE.put(new ResourceLocation("crusty_chunks", p), 1);
         }
         AMMO_CAP_OVERRIDE.put(new ResourceLocation("wariumtactics", "cluster_of_mines"), 1);
+        AMMO_CAP_OVERRIDE.put(new ResourceLocation("wariumtactics", "tv_ordinance_nose_warhead_block"), 1);
     }
 
     private static void put(String ns, String path, String abbr) {
@@ -151,7 +178,7 @@ public class WeaponHudService {
                 ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
                 if (id == null) continue;
 
-                String ab = ABBREV.get(id);
+                String ab = abbreviation(state, id);
                 if (ab == null) continue;
 
                 CompoundTag tag = be.getPersistentData();
@@ -204,7 +231,7 @@ public class WeaponHudService {
                     ResourceLocation id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
                     if (id == null) continue;
 
-                    String ab = ABBREV.get(id);
+                    String ab = abbreviation(state, id);
                     if (ab == null) continue; // strict whitelist
 
                     // Persist the discovered legacy link so future HUD requests do not rescan.
@@ -232,6 +259,194 @@ public class WeaponHudService {
             }
         }
         return out;
+    }
+
+    private static String abbreviation(BlockState state, ResourceLocation id) {
+        if (id != null && "wariumtactics".equals(id.getNamespace())
+                && "double_autocannon_slab_wing".equals(id.getPath())
+                && state != null && state.hasProperty(BlockStateProperties.SLAB_TYPE)
+                && state.getValue(BlockStateProperties.SLAB_TYPE) != SlabType.DOUBLE) {
+            return "TAC";
+        }
+        if (id != null && "wariumtactics".equals(id.getNamespace())
+                && "vertical_double_autocannon_slab_wing".equals(id.getPath())
+                && state != null && state.hasProperty(DirectionalVerticalSlabBlock.TYPE)
+                && state.getValue(DirectionalVerticalSlabBlock.TYPE) != VerticalSlabType.DOUBLE) {
+            return "TAC";
+        }
+        return ABBREV.get(id);
+    }
+
+    /**
+     * Returns the linked rotator child's yaw relative to its mounting frame.
+     * Ground-mounted turrets use world north; ship-mounted turrets use the parent
+     * ship's forward direction. This is the same loaded-ship resolution WariumVS
+     * uses to drive the bearing itself.
+     */
+    public static float readRelativeTurretAngle(ServerLevel level, BlockPos controlPos, int channel) {
+        if (level == null || controlPos == null) return Float.NaN;
+        try {
+            WeaponHudLinkSavedData links = WeaponHudLinkSavedData.get(level);
+            reconcileTurretLinks(level, controlPos, links);
+
+            Ship parent = ValkyrienSkiesHelper.getLoadedShipManagingPos(level, controlPos);
+            Vector3d referenceForward = parent == null ? new Vector3d(0.0D, 0.0D, -1.0D) : shipForward(parent);
+            if (!hasHorizontalDirection(referenceForward)) return Float.NaN;
+
+            List<BlockPos> rotators = new ArrayList<>(links.getLinkedRotators(controlPos));
+            rotators.sort(Comparator.comparingDouble(pos -> pos.distSqr(controlPos)));
+            for (BlockPos rotatorPos : rotators) {
+                if (!level.hasChunkAt(rotatorPos) || !isRotator(level.getBlockState(rotatorPos))) continue;
+
+                Ship turret = resolveRotatorChildShip(level, rotatorPos, parent);
+                if (turret == null || turret.getTransform() == null
+                        || (parent != null && turret.getId() == parent.getId())) continue;
+
+                Vector3d turretForward = shipForward(turret);
+                if (!hasHorizontalDirection(turretForward)) continue;
+
+                float turretHeading = headingDegrees(turretForward);
+                float referenceHeading = headingDegrees(referenceForward);
+                return Mth.wrapDegrees(turretHeading - referenceHeading);
+            }
+        } catch (Throwable ignored) {
+        }
+        return Float.NaN;
+    }
+
+    private static void reconcileTurretLinks(ServerLevel level, BlockPos controlPos,
+                                             WeaponHudLinkSavedData links) {
+        for (BlockPos rotatorPos : new HashSet<>(links.getLinkedRotators(controlPos))) {
+            if (!level.hasChunkAt(rotatorPos)) continue;
+            BlockEntity be = level.getBlockEntity(rotatorPos);
+            if (be == null || !isRotator(level.getBlockState(rotatorPos))
+                    || (hasExplicitControlBinding(be.getPersistentData())
+                    && !matchesControl(be.getPersistentData(), controlPos))) {
+                links.unlinkRotator(controlPos, rotatorPos);
+            }
+        }
+
+        for (BlockPos seatPos : new HashSet<>(links.getLinkedSeats(controlPos))) {
+            if (!level.hasChunkAt(seatPos)) continue;
+            BlockEntity be = level.getBlockEntity(seatPos);
+            if (be == null || !isControlSeat(level.getBlockState(seatPos))
+                    || (hasExplicitControlBinding(be.getPersistentData())
+                    && !matchesControl(be.getPersistentData(), controlPos))) {
+                links.unlinkSeat(controlPos, seatPos);
+            }
+        }
+
+        boolean needsRotator = links.getLinkedRotators(controlPos).isEmpty();
+        boolean needsSeat = links.getLinkedSeats(controlPos).isEmpty();
+        if (!needsRotator && !needsSeat) return;
+
+        long gameTime = level.getGameTime();
+        long controlKey = controlPos.asLong();
+        Long lastScan = TURRET_SCAN_COOLDOWN.get(controlKey);
+        if (lastScan != null && gameTime - lastScan < TURRET_SCAN_INTERVAL_TICKS) return;
+        TURRET_SCAN_COOLDOWN.put(controlKey, gameTime);
+
+        // Compatibility discovery for vehicles linked before component links were persisted.
+        // Native WariumVS stores the selected node as ControlX/Y/Z on linked block entities.
+        int chunkRadius = 2;
+        for (int cx = -chunkRadius; cx <= chunkRadius; cx++) {
+            for (int cz = -chunkRadius; cz <= chunkRadius; cz++) {
+                BlockPos probe = controlPos.offset(cx * 16, 0, cz * 16);
+                if (!level.hasChunkAt(probe)) continue;
+                var chunk = level.getChunkAt(probe);
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (be == null || !matchesControl(be.getPersistentData(), controlPos)) continue;
+                    BlockPos pos = be.getBlockPos();
+                    BlockState state = level.getBlockState(pos);
+                    if (needsRotator && isRotator(state)) {
+                        links.linkRotator(controlPos, pos);
+                    } else if (needsSeat && isControlSeat(state)) {
+                        links.linkSeat(controlPos, pos);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Ship resolveRotatorChildShip(ServerLevel level, BlockPos rotatorPos, Ship parent) {
+        LinkedHashSet<BlockPos> metadataSources = new LinkedHashSet<>();
+        metadataSources.add(rotatorPos);
+        metadataSources.add(rotatorPos.above());
+        for (Direction direction : Direction.values()) {
+            metadataSources.add(rotatorPos.relative(direction));
+        }
+
+        for (BlockPos sourcePos : metadataSources) {
+            if (!level.hasChunkAt(sourcePos)) continue;
+            BlockEntity source = level.getBlockEntity(sourcePos);
+            if (source == null) continue;
+            BlockPos bearingPos = readTaggedPosition(source.getPersistentData(),
+                    "BearingX", "BearingY", "BearingZ");
+            Ship child = shipOtherThan(level, bearingPos, parent);
+            if (child != null) return child;
+        }
+
+        // Freshly assembled rotators normally put the shaft/child immediately above the base.
+        // Neighbor checks also cover vertical variants and old WariumVS layouts.
+        for (BlockPos candidate : metadataSources) {
+            Ship child = shipOtherThan(level, candidate, parent);
+            if (child != null) return child;
+        }
+        return null;
+    }
+
+    private static Ship shipOtherThan(ServerLevel level, BlockPos pos, Ship excluded) {
+        if (pos == null) return null;
+        Ship ship = ValkyrienSkiesHelper.getLoadedShipManagingPos(level, pos);
+        if (ship == null || ship.getTransform() == null) return null;
+        return excluded != null && ship.getId() == excluded.getId() ? null : ship;
+    }
+
+    private static BlockPos readTaggedPosition(CompoundTag tag, String xKey, String yKey, String zKey) {
+        if (tag == null || !tag.contains(xKey) || !tag.contains(yKey) || !tag.contains(zKey)) return null;
+        try {
+            return BlockPos.containing(tag.getDouble(xKey), tag.getDouble(yKey), tag.getDouble(zKey));
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Vector3d shipForward(Ship ship) {
+        Vector3d forward = new Vector3d(0.0D, 0.0D, -1.0D);
+        if (ship != null && ship.getTransform() != null) {
+            new Quaterniond(ship.getTransform().getShipToWorldRotation()).transform(forward);
+        }
+        return forward;
+    }
+
+    private static Direction horizontalFacing(BlockState state) {
+        if (state == null) return null;
+        if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            return state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        }
+        if (state.hasProperty(BlockStateProperties.FACING)) {
+            Direction facing = state.getValue(BlockStateProperties.FACING);
+            return facing.getAxis().isHorizontal() ? facing : null;
+        }
+        return null;
+    }
+
+    private static boolean isRotator(BlockState state) {
+        ResourceLocation id = state == null ? null : ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        return ROTATOR.equals(id) || VERTICAL_ROTATOR.equals(id);
+    }
+
+    private static boolean isControlSeat(BlockState state) {
+        ResourceLocation id = state == null ? null : ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        return CONTROL_SEAT.equals(id);
+    }
+
+    private static boolean hasHorizontalDirection(Vector3d vector) {
+        return vector != null && (vector.x * vector.x) + (vector.z * vector.z) >= 1.0e-8D;
+    }
+
+    private static float headingDegrees(Vector3d forward) {
+        return (float) Math.toDegrees(Math.atan2(forward.x, -forward.z));
     }
 
     private static void reconcileLinks(ServerLevel level, BlockPos controlPos, WeaponHudLinkSavedData linksData) {
@@ -289,10 +504,12 @@ public class WeaponHudService {
     private static String formatAmmoLine(ServerLevel level, BlockEntity be, ResourceLocation id, String abbr) {
         int max = AMMO_CAP_OVERRIDE.getOrDefault(id, -1);
 
-        // Ordinance core: detect which nose/head is attached and display CORE-<ABBR>
+        // Ordinance core: detect which nose/head is attached and display CORE-<ABBR>.
+        // TV ordnance needs the rear block too because the same TV nose becomes either
+        // a TV missile with an ordinance thruster or a TV glide bomb with ordinance fins.
         if ("ordinance_core".equals(id.getPath())) {
-            String head = detectOrdinanceHead(level, be.getBlockPos());
-            String coreLabel = (head == null) ? "CORE" : ("CORE-" + head);
+            String payload = detectOrdinancePayload(level, be.getBlockPos());
+            String coreLabel = (payload == null) ? "CORE" : ("CORE-" + payload);
             return coreLabel + " 1/1 RDY";
         }
 
@@ -316,7 +533,9 @@ public class WeaponHudService {
         }
 
         // autocannons: adjacent drum Ammo/AmmoType
-        if (path.equals("light_autocannon") || path.equals("rotary_auto_cannon") || path.equals("autocannon")) {
+        if (path.equals("light_autocannon") || path.equals("rotary_auto_cannon")
+                || path.equals("autocannon") || path.equals("double_autocannon_slab_wing")
+                || path.equals("vertical_double_autocannon_slab_wing")) {
             boolean wantSmall = !path.equals("autocannon");
             int cur = readAutocannonFromDrum(level, be.getBlockPos(), wantSmall);
             if (max < 0) max = wantSmall ? 200 : 75;
@@ -376,26 +595,65 @@ public class WeaponHudService {
         return total;
     }
 
-    private static String detectOrdinanceHead(ServerLevel level, BlockPos corePos) {
-        // Check 6-neighbors for known ordinance nose blocks
+    private static String detectOrdinancePayload(ServerLevel level, BlockPos corePos) {
+        BlockState coreState = level.getBlockState(corePos);
+        Direction launchDir = getOrdinanceLaunchDirection(coreState);
+
+        if (launchDir != null) {
+            BlockPos headPos = corePos.relative(launchDir);
+            ResourceLocation headId = ForgeRegistries.BLOCKS.getKey(level.getBlockState(headPos).getBlock());
+            String direct = detectOrdinanceHeadId(level, corePos, headPos, headId, launchDir);
+            if (direct != null) return direct;
+        }
+
+        // Fallback: old builds and some copied Warium blockstates can lack the expected
+        // attach-face/horizontal-facing properties. Preserve the previous six-neighbor scan.
         for (Direction d : Direction.values()) {
             BlockPos p = corePos.relative(d);
             ResourceLocation bid = ForgeRegistries.BLOCKS.getKey(level.getBlockState(p).getBlock());
-            if (bid == null) continue;
+            String detected = detectOrdinanceHeadId(level, corePos, p, bid, d);
+            if (detected != null) return detected;
+        }
+        return null;
+    }
 
-            // WariumTactics heads
-            if ("wariumtactics".equals(bid.getNamespace()) && "drop_fuel_tank".equals(bid.getPath())) return "FT";
-            if ("wariumtactics".equals(bid.getNamespace()) && "ordinance_mine_cluster_warhead_block".equals(bid.getPath())) return "MCL";
+    private static String detectOrdinanceHeadId(ServerLevel level, BlockPos corePos, BlockPos headPos, ResourceLocation bid, Direction headDirection) {
+        if (bid == null) return null;
 
-            if (!"crusty_chunks".equals(bid.getNamespace())) continue;
+        if ("wariumtactics".equals(bid.getNamespace())) {
             String path = bid.getPath();
-            // New seeker heads (Warium 1.2.7)
-            if ("ordinance_sarh_seeker".equals(path)) return "SARH";
-            if ("ordinance_ir_seeker_head".equals(path)) return "IR";
-            if ("ordinance_heavy_warhead".equals(path)) return "HE";
-            if ("ordinance_incendiary_warhead".equals(path)) return "FIR";
-            if ("ordinance_kinetic_head".equals(path)) return "KIN";
-            if ("ordinance_cluster_warhead".equals(path)) return "CLU";
+            if ("ordinance_heavy_strike_warhead_block".equals(path)) return "TOW";
+            if ("ordinance_mine_cluster_warhead_block".equals(path)) return "MCL";
+            if ("tv_ordinance_nose_warhead_block".equals(path)) {
+                ResourceLocation rearId = ForgeRegistries.BLOCKS.getKey(level.getBlockState(corePos.relative(headDirection.getOpposite())).getBlock());
+                if (rearId != null && "crusty_chunks".equals(rearId.getNamespace())) {
+                    if ("ordinance_thruster".equals(rearId.getPath())) return "TV-M";
+                    if ("ordinance_fins".equals(rearId.getPath())) return "TV-B";
+                }
+                return "TV";
+            }
+        }
+
+        if (!"crusty_chunks".equals(bid.getNamespace())) return null;
+        String path = bid.getPath();
+        // New seeker heads (Warium 1.2.7)
+        if ("ordinance_sarh_seeker".equals(path)) return "SARH";
+        if ("ordinance_ir_seeker_head".equals(path)) return "IR";
+        if ("ordinance_heavy_warhead".equals(path)) return "HE";
+        if ("ordinance_incendiary_warhead".equals(path)) return "FIR";
+        if ("ordinance_kinetic_head".equals(path)) return "KIN";
+        if ("ordinance_cluster_warhead".equals(path)) return "CLU";
+        return null;
+    }
+
+    private static Direction getOrdinanceLaunchDirection(BlockState coreState) {
+        if (coreState != null && coreState.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE)
+                && coreState.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)) {
+            var face = coreState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.ATTACH_FACE);
+            var horiz = coreState.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+            if (face == net.minecraft.world.level.block.state.properties.AttachFace.FLOOR) return Direction.UP;
+            if (face == net.minecraft.world.level.block.state.properties.AttachFace.CEILING) return Direction.DOWN;
+            return horiz;
         }
         return null;
     }

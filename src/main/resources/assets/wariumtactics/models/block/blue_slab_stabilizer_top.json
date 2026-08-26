@@ -1,0 +1,10 @@
+{
+    "parent":  "block/slab_top",
+    "textures":  {
+                     "particle":  "valkyrien_warium:block/blue_aluminum_plating",
+                     "bottom":  "valkyrien_warium:block/blue_aluminum_plating",
+                     "top":  "valkyrien_warium:block/blue_aluminum_plating",
+                     "side":  "valkyrien_warium:block/blue_aluminum_plating"
+                 },
+    "render_type":  "solid"
+}

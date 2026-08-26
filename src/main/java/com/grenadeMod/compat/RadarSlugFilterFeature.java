@@ -244,6 +244,9 @@ public final class RadarSlugFilterFeature {
             Player player = e.getEntity();
             if (player.isShiftKeyDown()) return;
 
+            // Do not steal screwdriver/configurer clicks from the transponder menu.
+            if (RadarTransponderFeature.isConfigureTool(player.getMainHandItem())) return;
+
             BlockPos pos = e.getPos();
             Block block = level.getBlockState(pos).getBlock();
             ResourceLocation key = ForgeRegistries.BLOCKS.getKey(block);

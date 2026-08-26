@@ -1,18 +1,21 @@
 package com.grenadeMod.mixin;
 
 import com.grenadeMod.ModBlocks;
-import com.grenadeMod.compat.MineClusterLaunchContextHolder;
-import com.grenadeMod.compat.MineClusterSupport;
 import com.grenadeMod.compat.MineClusterWarheadContent;
+import com.grenadeMod.compat.MineClusterRocketEntity;
+import com.grenadeMod.compat.MineClusterBombEntity;
+import com.grenadeMod.compat.StrikeOrdinanceMissileEntity;
 import com.grenadeMod.compat.StrikeWarheadContent;
+import com.grenadeMod.compat.tvmissile.TvOrdinanceContent;
+import com.grenadeMod.compat.tvmissile.TvOrdinanceMissileEntity;
+import com.grenadeMod.compat.tvmissile.TvOrdinanceBombEntity;
+import com.grenadeMod.compat.ValkyrienSkiesHelper;
+import com.grenadeMod.compat.laserdesignator.LaserDesignation;
+import com.grenadeMod.compat.laserdesignator.LaserDesignationWeaponSupport;
 import com.grenadeMod.compat.rscamera.RsCameraAimLinkSavedData;
 import com.grenadeMod.compat.rscamera.RsCameraBlockEntity;
 import com.grenadeMod.compat.rscamera.RsCameraViewState;
-import net.mcreator.crustychunks.entity.ClusterBombProjectileEntity;
-import net.mcreator.crustychunks.entity.ClusterRocketEntity;
 import net.mcreator.crustychunks.entity.RocketEntity;
-import net.mcreator.crustychunks.init.CrustyChunksModBlocks;
-import net.mcreator.crustychunks.init.CrustyChunksModEntities;
 import net.mcreator.crustychunks.procedures.OffsetReturnProcedure;
 import net.mcreator.crustychunks.procedures.OrdinanceCorePowerProcedure;
 import net.minecraft.core.BlockPos;
@@ -34,10 +37,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.fml.ModList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Map;
@@ -50,9 +53,12 @@ public abstract class OrdinanceCorePowerProcedureMixin {
     private static final String NBT_CONTROLLER = "WT_Controller";
     private static final String NBT_LAST_TICK = "WT_HS_LastLaunchTick";
     private static final long COOLDOWN_TICKS = 20L;
+    private static final String NBT_TRIGGER = "Trigger";
+
 
     private static final ResourceLocation AIMER_ID = new ResourceLocation("crusty_chunks", "aimer");
     private static final ResourceLocation ORDINANCE_THRUSTER_ID = new ResourceLocation("crusty_chunks", "ordinance_thruster");
+    private static final ResourceLocation ORDINANCE_FINS_ID = new ResourceLocation("crusty_chunks", "ordinance_fins");
     private static final ResourceLocation ORDINANCE_CONTROLLER_ID = new ResourceLocation("crusty_chunks", "ordinance_controller");
     private static final ResourceLocation HEAVY_LAUNCH_SOUND_ID = new ResourceLocation("crusty_chunks", "heavylaunch");
 
@@ -68,7 +74,6 @@ public abstract class OrdinanceCorePowerProcedureMixin {
 
     @Inject(method = "execute", at = @At("HEAD"), cancellable = true, remap = false)
     private static void wariumtactics$heavyStrikeOverrideAndMineClusterContext(LevelAccessor world, double x, double y, double z, BlockState state, CallbackInfo ci) {
-        MineClusterLaunchContextHolder.clear();
         if (!(world instanceof ServerLevel level)) return;
 
         BlockPos corePos = BlockPos.containing(x, y, z);
@@ -76,26 +81,95 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         BlockPos headPos = corePos.relative(launchDir);
         BlockState headState = level.getBlockState(headPos);
 
-        if (headState.getBlock() == ModBlocks.DROP_FUEL_TANK.get()) {
-            jettisonDropFuelTank(level, corePos, headPos);
-            ci.cancel();
-            return;
+        // A vertical block assembly can retain an arbitrary horizontal-facing value.
+        // If the state-derived side is empty, locate the complete TV assembly by its
+        // physical nose/core/rear layout instead of rejecting a valid vertical launcher.
+        if (!isSupportedWarhead(headState)) {
+            Direction detectedTvDirection = findTvAssemblyDirection(level, corePos, state, launchDir);
+            if (detectedTvDirection != null) {
+                launchDir = detectedTvDirection;
+                headPos = corePos.relative(launchDir);
+                headState = level.getBlockState(headPos);
+            }
         }
 
         boolean isHeavyStrike = headState.getBlock() == StrikeWarheadContent.ORDINANCE_HEAVY_STRIKE_WARHEAD_BLOCK.get();
+        boolean isTvOrdinance = headState.getBlock() == TvOrdinanceContent.TV_ORDINANCE_NOSE_WARHEAD_BLOCK.get();
         boolean isMineCluster = headState.getBlock() == MineClusterWarheadContent.ORDINANCE_MINE_CLUSTER_WARHEAD_BLOCK.get();
-        if (!isHeavyStrike && !isMineCluster) return;
+        if (!isHeavyStrike && !isTvOrdinance && !isMineCluster) return;
         if (!matchesOrdinanceOrientation(state, headState)) return;
 
         BlockPos rearPos = corePos.relative(launchDir.getOpposite());
         ResourceLocation rearId = ForgeRegistries.BLOCKS.getKey(level.getBlockState(rearPos).getBlock());
 
         if (isMineCluster) {
-            boolean validRear = ORDINANCE_THRUSTER_ID.equals(rearId)
-                    || rearId != null && rearId.equals(new ResourceLocation("crusty_chunks", "ordinance_fins"));
-            if (validRear) {
-                MineClusterLaunchContextHolder.activate(corePos);
+            boolean rocketAssembly = ORDINANCE_THRUSTER_ID.equals(rearId);
+            boolean bombAssembly = ORDINANCE_FINS_ID.equals(rearId);
+            if ((!rocketAssembly && !bombAssembly) || !hasTvLaunchIntent(level, corePos)) return;
+
+            Vec3 spawn = toWorldLaunchPosition(level, corePos, computeWariumLikeSpawn(level, corePos, launchDir));
+            if (rocketAssembly) {
+                Vec3 localDirection = getNativeClusterRocketDirection(level, corePos, launchDir);
+                Vec3 direction = toWorldLaunchDirection(level, corePos, localDirection);
+                MineClusterRocketEntity.launch(level, spawn, direction);
+            } else {
+                Vec3 localDirection = new Vec3(launchDir.getStepX(), launchDir.getStepY() - 1.0D, launchDir.getStepZ());
+                Vec3 direction = toWorldLaunchDirection(level, corePos, localDirection);
+                MineClusterBombEntity.launch(level, spawn, direction);
             }
+            clearTvLaunchIntent(level, corePos);
+            consumeNativeClusterAssembly(level, corePos, headPos, rearPos);
+            if (rocketAssembly) playHeavyLaunch(level, corePos);
+            else playNativeBombDrop(level, corePos);
+            ci.cancel();
+            return;
+        }
+
+        if (isTvOrdinance) {
+            boolean tvMissileAssembly = ORDINANCE_THRUSTER_ID.equals(rearId);
+            boolean tvBombAssembly = ORDINANCE_FINS_ID.equals(rearId);
+            if (!tvMissileAssembly && !tvBombAssembly) return;
+
+            // Do not treat passive block updates/linking updates as a launch command.
+            // Warium/Valkyrien Warium can call OrdinanceCorePowerProcedure when the core is merely
+            // linked to a vehicle control node or when the finished assembly receives a neighbor update.
+            // For the TV nose we only launch on a real fire/drop intent: either the Warium control trigger
+            // persistent-data value is positive, or the assembled core is receiving redstone power.
+            if (!hasTvLaunchIntent(level, corePos)) {
+                return;
+            }
+
+            BlockEntity be = level.getBlockEntity(corePos);
+            long now = level.getGameTime();
+            if (be != null) {
+                long last = be.getPersistentData().getLong(NBT_LAST_TICK);
+                if (now - last < COOLDOWN_TICKS) {
+                    ci.cancel();
+                    return;
+                }
+                be.getPersistentData().putLong(NBT_LAST_TICK, now);
+                be.setChanged();
+            }
+
+            Vec3 localSpawn = computeWariumLikeSpawn(level, corePos, launchDir);
+
+            Vec3 localDirVec = new Vec3(launchDir.getStepX(), launchDir.getStepY(), launchDir.getStepZ()).normalize();
+            Vec3 dirVec = toWorldLaunchDirection(level, corePos, localDirVec);
+            Vec3 spawn = toWorldLaunchPosition(level, corePos, localSpawn);
+
+            ServerPlayer remoteCameraController = findViewingTvCameraController(level, corePos);
+            ServerPlayer controller = remoteCameraController != null
+                    ? remoteCameraController
+                    : findTvLaunchingController(level, spawn, corePos);
+            boolean forceServerPoseCamera = isVsMountedController(controller);
+            if (tvBombAssembly) {
+                TvOrdinanceBombEntity.launch(level, spawn, dirVec, controller, forceServerPoseCamera);
+            } else {
+                TvOrdinanceMissileEntity.launch(level, spawn, dirVec, controller, forceServerPoseCamera);
+            }
+            clearTvLaunchIntent(level, corePos);
+            consumeOrdinanceAssembly(level, corePos, headPos, rearPos, state);
+            ci.cancel();
             return;
         }
 
@@ -115,7 +189,8 @@ public abstract class OrdinanceCorePowerProcedureMixin {
 
         Vec3 dirVec = new Vec3(launchDir.getStepX(), launchDir.getStepY(), launchDir.getStepZ()).normalize();
         Vec3 spawn = computeWariumLikeSpawn(level, corePos, launchDir);
-        RocketEntity rocket = new RocketEntity(CrustyChunksModEntities.ROCKET.get(), spawn.x, spawn.y, spawn.z, level);
+        StrikeOrdinanceMissileEntity rocket = new StrikeOrdinanceMissileEntity(
+                com.grenadeMod.ModEntities.STRIKE_ORDINANCE_MISSILE.get(), spawn.x, spawn.y, spawn.z, level);
         ServerPlayer controller = findViewingCameraController(level, corePos);
         double best = Double.MAX_VALUE;
 
@@ -135,6 +210,12 @@ public abstract class OrdinanceCorePowerProcedureMixin {
                 }
             }
         }
+        int selectedLaserSlot = controller == null ? 0 : LaserDesignationWeaponSupport.readSelectedTargetSlot(controller.getVehicle());
+        LaserDesignation laserTarget = LaserDesignationWeaponSupport.selectLaunchTarget(level, corePos, selectedLaserSlot, controller);
+        if (controller != null && laserTarget != null) {
+            com.grenadeMod.compat.laserdesignator.LaserDesignationServerEvents.notifySlaveLaunch(controller, laserTarget);
+        }
+
         if (controller != null) {
             rocket.setOwner(controller);
             rocket.getPersistentData().putUUID(NBT_CONTROLLER, controller.getUUID());
@@ -147,6 +228,21 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         rocket.getPersistentData().putDouble("LX", corePos.getX());
         rocket.getPersistentData().putDouble("LY", corePos.getY());
         rocket.getPersistentData().putDouble("LZ", corePos.getZ());
+
+        if (laserTarget != null && laserTarget.targetPosition() != null) {
+            Vec3 laserPos = laserTarget.targetPosition();
+            rocket.getPersistentData().putBoolean(LaserDesignationWeaponSupport.NBT_TOP_ATTACK, true);
+            rocket.getPersistentData().putLong(LaserDesignationWeaponSupport.NBT_TARGET_SHIP, laserTarget.targetShipId());
+            if (laserTarget.designatorPlayer() != null) {
+                rocket.getPersistentData().putUUID(LaserDesignationWeaponSupport.NBT_DESIGNATOR, laserTarget.designatorPlayer());
+            }
+            rocket.getPersistentData().putInt(LaserDesignationWeaponSupport.NBT_FREQUENCY, laserTarget.frequencyHz());
+            rocket.getPersistentData().putDouble(LaserDesignationWeaponSupport.NBT_TARGET_X, laserPos.x);
+            rocket.getPersistentData().putDouble(LaserDesignationWeaponSupport.NBT_TARGET_Y, laserPos.y);
+            rocket.getPersistentData().putDouble(LaserDesignationWeaponSupport.NBT_TARGET_Z, laserPos.z);
+            rocket.getPersistentData().putLong(LaserDesignationWeaponSupport.NBT_LAUNCH_TICK, now);
+        }
+
         rocket.shoot(dirVec.x, dirVec.y, dirVec.z, INITIAL_SHOOT_SPEED, 0.0f);
         rocket.setNoGravity(true);
         rocket.hasImpulse = true;
@@ -156,37 +252,118 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         ci.cancel();
     }
 
-    @Redirect(
-            method = "execute",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;m_60734_()Lnet/minecraft/world/level/block/Block;"),
-            remap = false
-    )
-    private static Block wariumtactics$treatMineClusterAsNativeClusterWarhead(BlockState queriedState, LevelAccessor world, double x, double y, double z, BlockState state) {
-        Block actual = queriedState.getBlock();
-        if (MineClusterLaunchContextHolder.isActive() && actual == MineClusterWarheadContent.ORDINANCE_MINE_CLUSTER_WARHEAD_BLOCK.get()) {
-            return CrustyChunksModBlocks.ORDINANCE_CLUSTER_WARHEAD.get();
+    private static boolean hasTvLaunchIntent(ServerLevel level, BlockPos corePos) {
+        if (level == null || corePos == null) return false;
+
+        BlockEntity be = level.getBlockEntity(corePos);
+        if (be != null) {
+            CompoundTag tag = be.getPersistentData();
+            if (tag.getDouble(NBT_TRIGGER) > 0.0D) {
+                return true;
+            }
         }
-        return actual;
+
+        // Keep redstone-fired ground test rigs working, but do not let control-node link metadata
+        // alone fire the missile.
+        return level.hasNeighborSignal(corePos);
     }
 
-    @Redirect(
-            method = "execute",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;m_7967_(Lnet/minecraft/world/entity/Entity;)Z"),
-            remap = false
-    )
-    private static boolean wariumtactics$markNativeClusterProjectileAsMineCluster(ServerLevel level, Entity entity, LevelAccessor world, double x, double y, double z, BlockState state) {
-        if (MineClusterLaunchContextHolder.isActive() && (entity instanceof ClusterRocketEntity || entity instanceof ClusterBombProjectileEntity)) {
-            MineClusterSupport.markMineCluster(entity);
-            boolean added = level.addFreshEntity(entity);
-            MineClusterLaunchContextHolder.clear();
-            return added;
+    private static void clearTvLaunchIntent(ServerLevel level, BlockPos corePos) {
+        if (level == null || corePos == null) return;
+        BlockEntity be = level.getBlockEntity(corePos);
+        if (be == null) return;
+        CompoundTag tag = be.getPersistentData();
+        if (tag.contains(NBT_TRIGGER)) {
+            tag.putDouble(NBT_TRIGGER, 0.0D);
+            be.setChanged();
         }
-        return level.addFreshEntity(entity);
     }
 
-    @Inject(method = "execute", at = @At("RETURN"), remap = false)
-    private static void wariumtactics$clearMineClusterContext(LevelAccessor world, double x, double y, double z, BlockState state, CallbackInfo ci) {
-        MineClusterLaunchContextHolder.clear();
+    private static ServerPlayer findTvLaunchingController(ServerLevel level, Vec3 spawn, BlockPos corePos) {
+        if (level == null || spawn == null) return null;
+
+        Vec3 localCore = corePos == null ? spawn : Vec3.atCenterOf(corePos);
+
+        ServerPlayer bestAimer = null;
+        double bestAimerDist = Double.MAX_VALUE;
+        ServerPlayer bestSeated = null;
+        double bestSeatedDist = Double.MAX_VALUE;
+        ServerPlayer bestAny = null;
+        double bestAnyDist = Double.MAX_VALUE;
+
+        for (ServerPlayer player : level.players()) {
+            // A player seated on a VS ship can have shipyard-space entity coordinates
+            // while the spawned ordnance is already transformed into world space.
+            // Compare both frames so the linked controller on the launch ship is found.
+            double worldD2 = player.distanceToSqr(spawn.x, spawn.y, spawn.z);
+            double localD2 = player.distanceToSqr(localCore.x, localCore.y, localCore.z);
+            double d2 = Math.min(worldD2, localD2);
+            if (d2 > 128.0D * 128.0D) continue;
+
+            if (isHoldingAimer(player) && d2 < bestAimerDist) {
+                bestAimerDist = d2;
+                bestAimer = player;
+            }
+
+            Entity vehicle = player.getVehicle();
+            if (vehicle != null && vehicle.getType() != null) {
+                ResourceLocation vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.getType());
+                if (vehicleId != null && ("valkyrien_warium".equals(vehicleId.getNamespace()) || vehicle.getClass().getName().contains("SeatEntity"))) {
+                    if (d2 < bestSeatedDist) {
+                        bestSeatedDist = d2;
+                        bestSeated = player;
+                    }
+                }
+            }
+
+            if (d2 < bestAnyDist) {
+                bestAnyDist = d2;
+                bestAny = player;
+            }
+        }
+
+        if (bestAimer != null) return bestAimer;
+        if (bestSeated != null) return bestSeated;
+        return bestAny;
+    }
+
+    private static boolean isVsMountedController(ServerPlayer controller) {
+        if (controller == null || !ModList.get().isLoaded("valkyrienskies")) return false;
+        try {
+            if (ValkyrienSkiesHelper.getShipMountedToData(controller, 1.0F) != null) {
+                return true;
+            }
+            Entity vehicle = controller.getVehicle();
+            if (vehicle != null && ValkyrienSkiesHelper.getShipMountedToData(vehicle, 1.0F) != null) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+
+        Entity vehicle = controller.getVehicle();
+        if (vehicle == null || vehicle.getType() == null) return false;
+        ResourceLocation vehicleId = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.getType());
+        return (vehicleId != null && "valkyrien_warium".equals(vehicleId.getNamespace()))
+                || vehicle.getClass().getName().contains("SeatEntity");
+    }
+
+    private static ServerPlayer findViewingTvCameraController(ServerLevel level, BlockPos weaponPos) {
+        if (level == null || weaponPos == null) return null;
+        try {
+            BlockPos cameraPos = RsCameraAimLinkSavedData.get(level).getCameraForWeapon(weaponPos);
+            if (cameraPos == null) return null;
+            if (!(level.getBlockEntity(cameraPos) instanceof RsCameraBlockEntity camera)) return null;
+            if (!camera.hasRemoteWeaponsComputerUpgrade()) return null;
+
+            for (Map.Entry<UUID, RsCameraViewState.Entry> entry : RsCameraViewState.getViewingEntries()) {
+                RsCameraViewState.Entry view = entry.getValue();
+                if (view == null || !view.cameraDim().equals(level.dimension()) || !view.cameraPos().equals(cameraPos)) continue;
+                ServerPlayer player = level.getServer().getPlayerList().getPlayer(entry.getKey());
+                if (player != null) return player;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static ServerPlayer findViewingCameraController(ServerLevel level, BlockPos weaponPos) {
@@ -219,6 +396,14 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         }
     }
 
+    private static void playNativeBombDrop(ServerLevel level, BlockPos pos) {
+        var dryFire = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("crusty_chunks", "dryfire"));
+        if (dryFire != null) {
+            level.playSound(null, pos, dryFire, SoundSource.NEUTRAL, 2.0F,
+                    Mth.nextFloat(level.getRandom(), 0.17F, 0.19F));
+        }
+    }
+
     private static Vec3 computeWariumLikeSpawn(ServerLevel level, BlockPos corePos, Direction launchDir) {
         double sx = corePos.getX() + 0.5D;
         double sz = corePos.getZ() + 0.5D;
@@ -228,6 +413,52 @@ public abstract class OrdinanceCorePowerProcedureMixin {
                 ? corePos.getY() - 3.0D
                 : corePos.getY() + OffsetReturnProcedure.execute(level, corePos.getX(), corePos.getY(), corePos.getZ());
         return new Vec3(sx, sy, sz);
+    }
+
+    private static Vec3 toWorldLaunchPosition(ServerLevel level, BlockPos corePos, Vec3 localSpawn) {
+        if (level == null || corePos == null || localSpawn == null) return localSpawn;
+        if (!ModList.get().isLoaded("valkyrienskies")) return localSpawn;
+        try {
+            return ValkyrienSkiesHelper.toWorldCoordinatesExact(level, corePos, localSpawn);
+        } catch (Throwable ignored) {
+            return localSpawn;
+        }
+    }
+
+    private static Vec3 getNativeClusterRocketDirection(ServerLevel level, BlockPos corePos, Direction launchDir) {
+        double dx = launchDir.getStepX();
+        double dy = 0.0D;
+        double dz = launchDir.getStepZ();
+
+        BlockEntity blockEntity = level.getBlockEntity(corePos);
+        if (blockEntity != null) {
+            CompoundTag tag = blockEntity.getPersistentData();
+            double storedX = tag.getDouble("X");
+            double storedZ = tag.getDouble("Z");
+            if (Math.abs(launchDir.getStepX() - storedX) > 1.0D
+                    || Math.abs(launchDir.getStepZ() - storedZ) > 1.0D) {
+                dx = storedX + launchDir.getStepX();
+                dy = tag.getDouble("Pitch");
+                dz = storedZ + launchDir.getStepZ();
+            }
+        }
+
+        if (launchDir == Direction.UP) dy = 1.5D;
+        if (launchDir == Direction.DOWN) dy = -1.5D;
+        return new Vec3(dx, dy, dz);
+    }
+
+    private static Vec3 toWorldLaunchDirection(ServerLevel level, BlockPos corePos, Vec3 localDirection) {
+        if (level == null || corePos == null || localDirection == null) return localDirection;
+        if (!ModList.get().isLoaded("valkyrienskies")) return localDirection;
+        try {
+            Vec3 transformed = ValkyrienSkiesHelper.toWorldDirectionExact(level, corePos, localDirection);
+            if (transformed != null && transformed.lengthSqr() > 1.0E-6D) {
+                return transformed.normalize();
+            }
+        } catch (Throwable ignored) {
+        }
+        return localDirection;
     }
 
     private static Direction getOrdinanceLaunchDirection(BlockState coreState) {
@@ -241,12 +472,45 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         return Direction.UP;
     }
 
+    private static boolean isSupportedWarhead(BlockState state) {
+        if (state == null) return false;
+        return state.getBlock() == StrikeWarheadContent.ORDINANCE_HEAVY_STRIKE_WARHEAD_BLOCK.get()
+                || state.getBlock() == TvOrdinanceContent.TV_ORDINANCE_NOSE_WARHEAD_BLOCK.get()
+                || state.getBlock() == MineClusterWarheadContent.ORDINANCE_MINE_CLUSTER_WARHEAD_BLOCK.get();
+    }
+
+    private static Direction findTvAssemblyDirection(ServerLevel level, BlockPos corePos, BlockState coreState,
+                                                       Direction preferredDirection) {
+        Direction[] directions = Direction.values();
+        for (int pass = -1; pass < directions.length; pass++) {
+            Direction direction = pass < 0 ? preferredDirection : directions[pass];
+            if (direction == null || (pass >= 0 && direction == preferredDirection)) continue;
+
+            BlockState candidateHead = level.getBlockState(corePos.relative(direction));
+            if (candidateHead.getBlock() != TvOrdinanceContent.TV_ORDINANCE_NOSE_WARHEAD_BLOCK.get()) continue;
+            if (!matchesOrdinanceOrientation(coreState, candidateHead)) continue;
+
+            ResourceLocation rearId = ForgeRegistries.BLOCKS.getKey(
+                    level.getBlockState(corePos.relative(direction.getOpposite())).getBlock());
+            if (ORDINANCE_THRUSTER_ID.equals(rearId) || ORDINANCE_FINS_ID.equals(rearId)) {
+                return direction;
+            }
+        }
+        return null;
+    }
+
     private static boolean matchesOrdinanceOrientation(BlockState core, BlockState head) {
         if (core == null || head == null) return true;
         if (!core.hasProperty(BlockStateProperties.ATTACH_FACE) || !core.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) return true;
         if (!head.hasProperty(BlockStateProperties.ATTACH_FACE) || !head.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) return true;
-        return core.getValue(BlockStateProperties.ATTACH_FACE) == head.getValue(BlockStateProperties.ATTACH_FACE)
-                && core.getValue(BlockStateProperties.HORIZONTAL_FACING) == head.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        var coreFace = core.getValue(BlockStateProperties.ATTACH_FACE);
+        if (coreFace != head.getValue(BlockStateProperties.ATTACH_FACE)) return false;
+
+        // Horizontal facing only defines the launch axis for wall-mounted ordinance.
+        // FLOOR/CEILING assemblies launch vertically, so comparing this otherwise
+        // irrelevant value makes valid vertical builds dependent on placement order.
+        return coreFace != net.minecraft.world.level.block.state.properties.AttachFace.WALL
+                || core.getValue(BlockStateProperties.HORIZONTAL_FACING) == head.getValue(BlockStateProperties.HORIZONTAL_FACING);
     }
 
     private static void consumeOrdinanceAssembly(ServerLevel level, BlockPos corePos, BlockPos headPos, BlockPos thrusterPos, BlockState coreState) {
@@ -285,42 +549,15 @@ public abstract class OrdinanceCorePowerProcedureMixin {
         }
     }
 
+    private static void consumeNativeClusterAssembly(ServerLevel level, BlockPos corePos, BlockPos headPos, BlockPos rearPos) {
+        level.setBlock(headPos, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(rearPos, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(corePos, Blocks.AIR.defaultBlockState(), 3);
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static BlockState copyProperty(BlockState state, net.minecraft.world.level.block.state.properties.Property prop, Comparable value) {
         return state.setValue(prop, value);
     }
 
-    private static void jettisonDropFuelTank(ServerLevel level, BlockPos corePos, BlockPos tankPos) {
-        ItemStack tankStack;
-        BlockEntity be = level.getBlockEntity(tankPos);
-        if (be instanceof com.grenadeMod.compat.fuel.DropFuelTankBlockEntity tankBe) {
-            tankStack = tankBe.toItemStack();
-        } else {
-            tankStack = new ItemStack(ModBlocks.DROP_FUEL_TANK_ITEM.get());
-        }
-        Block.popResource(level, tankPos, tankStack);
-
-        BlockState coreState = level.getBlockState(corePos);
-        ResourceLocation coreId = ForgeRegistries.BLOCKS.getKey(coreState.getBlock());
-        if (coreId != null && coreId.toString().equals("crusty_chunks:ordinance_core")) {
-            Block.popResource(level, corePos, new ItemStack(coreState.getBlock()));
-        }
-
-        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
-            BlockPos p = corePos.offset(dx, dy, dz);
-            BlockState bs = level.getBlockState(p);
-            ResourceLocation bid = ForgeRegistries.BLOCKS.getKey(bs.getBlock());
-            if (bid != null && bid.toString().equals("crusty_chunks:ordinance_fins")) {
-                Block.popResource(level, p, new ItemStack(bs.getBlock()));
-                level.removeBlock(p, false);
-            }
-        }
-
-        level.removeBlock(tankPos, false);
-        level.removeBlock(corePos, false);
-        var click = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("minecraft", "block.lever.click"));
-        if (click != null) {
-            level.playSound(null, corePos, click, SoundSource.BLOCKS, 0.7f, 1.0f);
-        }
-    }
 }

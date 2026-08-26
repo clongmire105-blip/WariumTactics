@@ -39,6 +39,10 @@ public class ModularRadarMapScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (!RadarDisplayToggleClient.isRadarScreensVisible()) {
+            this.onClose();
+            return;
+        }
         ticksOpen++;
         if (ticksOpen % UPDATE_INTERVAL_TICKS == 0 && snapshot != null && snapshot.validRadar()) {
             ModNetworking.INSTANCE.sendToServer(new RequestModularRadarSnapshotC2SPacket(snapshot.radarPos()));
@@ -47,6 +51,15 @@ public class ModularRadarMapScreen extends Screen {
 
     @Override
     public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+        if (!RadarDisplayToggleClient.isRadarScreensVisible()) {
+            this.onClose();
+            return;
+        }
+        if (snapshot == null || !snapshot.validRadar() || !snapshot.functional()) {
+            this.onClose();
+            return;
+        }
+
         this.renderBackground(gg);
 
         int left = (this.width - PANEL_WIDTH) / 2;
@@ -129,10 +142,14 @@ public class ModularRadarMapScreen extends Screen {
             int px = cx + (int) Math.round(scaledRight);
             int py = cy - (int) Math.round(scaledAhead);
 
-            int color = 0xFF2AFF7A;
-            gg.fill(px - 3, py - 3, px + 4, py + 4, color);
-            gg.renderOutline(px - 4, py - 4, 9, 9, 0xFF001A08);
-            gg.drawString(this.font, String.valueOf(target.slot()), px + 6, py - 4, 0xFFE4FFE9, false);
+            if (target.selected()) {
+                drawCircle(gg, px, py, 5, 0xFF339CFF, 0xFF001C44);
+            } else {
+                int color = 0xFF2AFF7A;
+                gg.fill(px - 3, py - 3, px + 4, py + 4, color);
+                gg.renderOutline(px - 4, py - 4, 9, 9, 0xFF001A08);
+            }
+            gg.drawString(this.font, String.valueOf(target.slot()), px + 7, py - 4, target.selected() ? 0xFFBBDFFF : 0xFFE4FFE9, false);
 
             if (mouseX >= px - 5 && mouseX <= px + 5 && mouseY >= py - 5 && mouseY <= py + 5) {
                 hovered = target;
@@ -164,6 +181,19 @@ public class ModularRadarMapScreen extends Screen {
         if (!Double.isFinite(value) || value <= 0.0D) return "0 m";
         if (value >= 1000.0D) return String.format("%.1f km", value / 1000.0D);
         return String.format("%.0f m", value);
+    }
+
+    private static void drawCircle(GuiGraphics gg, int cx, int cy, int r, int fillColor, int outlineColor) {
+        for (int dy = -r - 1; dy <= r + 1; dy++) {
+            for (int dx = -r - 1; dx <= r + 1; dx++) {
+                int d2 = dx * dx + dy * dy;
+                if (d2 <= (r + 1) * (r + 1) && d2 >= (r - 1) * (r - 1)) {
+                    gg.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, outlineColor);
+                } else if (d2 <= r * r) {
+                    gg.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, fillColor);
+                }
+            }
+        }
     }
 
     private static void drawSemiCircleApprox(GuiGraphics gg, int cx, int cy, int radius, int color) {

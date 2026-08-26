@@ -10,6 +10,7 @@ import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent.PlayerRespawnEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -35,6 +36,9 @@ public class RsCameraServerEvents {
         RsCameraViewState.Entry entry = RsCameraViewState.get(sp);
         if (entry != null) {
             try {
+                com.grenadeMod.compat.laserdesignator.LaserDesignationServerEvents.forceCameraDesignationLost(sp, true);
+            } catch (Throwable ignored) {}
+            try {
                 var lvl = sp.server.getLevel(entry.cameraDim());
                 if (lvl != null) {
                     RsCameraWeaponAimBridge.applyNeutral(lvl, entry.cameraPos());
@@ -48,8 +52,7 @@ public class RsCameraServerEvents {
 
     private static void clearLegacyNoDismount(ServerPlayer sp) {
         if (sp == null) return;
-        sp.getPersistentData().remove(RsCameraViewState.NBT_NO_DISMOUNT_TICKS);
-        sp.getPersistentData().remove(RsCameraViewState.NBT_NO_DISMOUNT_VEHICLE_ID);
+        RsCameraViewState.clearNoDismountGrace(sp);
     }
 
     private static boolean shouldStopViewingBecauseCameraIsUnavailable(ServerPlayer sp, RsCameraViewState.Entry entry) {
@@ -132,8 +135,6 @@ public class RsCameraServerEvents {
     public static void onMount(EntityMountEvent e) {
         if (!(e.getEntityMounting() instanceof ServerPlayer sp)) return;
         if (!e.isDismounting()) return;
-        // Hard block dismount only while actively viewing.
-        // v4 removes the old post-exit grace window so exiting camera mode does not keep the player seat-locked.
         if (RsCameraViewState.isViewing(sp)) {
             e.setCanceled(true);
         }
@@ -144,7 +145,6 @@ public class RsCameraServerEvents {
         if (e.phase != TickEvent.Phase.END) return;
         if (!(e.player instanceof ServerPlayer sp)) return;
 
-        // Clear stale no-dismount NBT left by older builds; v4 no longer uses a post-exit seat lock.
         clearLegacyNoDismount(sp);
 
         if (!RsCameraViewState.isViewing(sp)) return;
@@ -235,6 +235,17 @@ public class RsCameraServerEvents {
         if (!(e.getEntity() instanceof ServerPlayer sp)) return;
         stopViewingAndResetAim(sp, true);
         clearLegacyNoDismount(sp);
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerLoggedInEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer sp)) return;
+        // Rejoin recovery: if the client disconnected while possessing an RS camera, its JVM-side
+        // client state may still think it is viewing. Push a harmless stop packet on login so the
+        // camera entity, shader, HUD, and mouse overrides are all reset before normal play resumes.
+        RsCameraAimState.clear(sp.getUUID());
+        clearLegacyNoDismount(sp);
+        RsCameraViewState.stopViewing(sp, false);
     }
 
     @SubscribeEvent

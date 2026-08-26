@@ -42,11 +42,11 @@ public class RsCameraUpgradeMenu extends AbstractContainerMenu {
         this.blockPos = blockEntity.getBlockPos();
         this.viewer = playerInventory.player;
 
-        addSlot(new RestrictedSlot(blockEntity, 0, 44, 20, ModItems.ZOOM_LENS_UPGRADE.get()));
-        addSlot(new RestrictedSlot(blockEntity, 1, 62, 20, ModItems.NV_PHOTOCELL.get()));
-        addSlot(new RestrictedSlot(blockEntity, 2, 80, 20, ModItems.LASER_DESIGNATOR.get()));
-        addSlot(new RestrictedSlot(blockEntity, 3, 98, 20, ModItems.REMOTE_WEAPONS_COMPUTER.get()));
-        addSlot(new RestrictedSlot(blockEntity, 4, 116, 20, ModItems.STEEL_HOUSING.get()));
+        addSlot(new RestrictedSlot(blockEntity, 0, 16, 31, ModItems.ZOOM_LENS_UPGRADE.get()));
+        addSlot(new RestrictedSlot(blockEntity, 1, 48, 31, ModItems.NV_PHOTOCELL.get()));
+        addSlot(new RestrictedSlot(blockEntity, 2, 80, 31, ModItems.LASER_DESIGNATOR.get()));
+        addSlot(new RestrictedSlot(blockEntity, 3, 112, 31, ModItems.REMOTE_WEAPONS_COMPUTER.get()));
+        addSlot(new RestrictedSlot(blockEntity, 4, 144, 31, ModItems.STEEL_HOUSING.get()));
 
         addPlayerInventory(playerInventory);
     }
@@ -59,14 +59,22 @@ public class RsCameraUpgradeMenu extends AbstractContainerMenu {
         throw new IllegalStateException("Missing RS camera block entity at " + pos);
     }
 
+    public BlockPos getBlockPos() {
+        return blockPos;
+    }
+
+    public RsCameraBlockEntity getBlockEntity() {
+        return blockEntity;
+    }
+
     private void addPlayerInventory(Inventory inventory) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 51 + row * 18));
+                this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(inventory, col, 8 + col * 18, 109));
+            this.addSlot(new Slot(inventory, col, 8 + col * 18, 142));
         }
     }
 

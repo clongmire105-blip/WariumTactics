@@ -48,6 +48,25 @@ public class FuelTankLinkSavedData extends SavedData {
         }
     }
 
+    public void remapPositions(Set<BlockPos> moved, BlockPos delta) {
+        if (moved == null || moved.isEmpty() || delta == null) return;
+        Map<BlockPos, Set<BlockPos>> remapped = new HashMap<>();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : links.entrySet()) {
+            BlockPos control = remap(entry.getKey(), moved, delta);
+            Set<BlockPos> tanks = remapped.computeIfAbsent(control, ignored -> new HashSet<>());
+            for (BlockPos tank : entry.getValue()) {
+                tanks.add(remap(tank, moved, delta));
+            }
+        }
+        links.clear();
+        links.putAll(remapped);
+        setDirty();
+    }
+
+    private static BlockPos remap(BlockPos pos, Set<BlockPos> moved, BlockPos delta) {
+        return moved.contains(pos) ? pos.offset(delta) : pos;
+    }
+
 
     /**
      * Prune only the link set for a specific control node.

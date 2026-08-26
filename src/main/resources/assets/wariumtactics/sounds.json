@@ -1,71 +1,62 @@
 {
-  "tinnitus": {
-    "category": "player",
-    "subtitle": "subtitles.wariumtactics.tinnitus",
-    "sounds": [
-      "wariumtactics:tinnitus"
-    ]
-  },
-  "air_raid": {
-    "category": "block",
-    "subtitle": "subtitles.wariumtactics.air_raid",
-    "sounds": [
-      {
-        "name": "wariumtactics:air_raid",
-        "stream": true
-      }
-    ]
-  },
-  "bigboss": {
-    "category": "player",
-    "subtitle": "subtitles.wariumtactics.bigboss",
-    "sounds": [
-      {
-        "name": "wariumtactics:bigboss",
-        "stream": true
-      }
-    ]
-  },
-  "short_stopsearchnfire": {
-    "category": "player",
-    "sounds": [
-      {
-        "name": "wariumtactics:shortstop_searchnfire",
-        "stream": true
-      }
-    ]
-  },
-  "aws_ru_radar_ping": {
-    "category": "block",
-    "subtitle": "subtitles.wariumtactics.aws_ru_radar_ping",
-    "sounds": [
-      "wariumtactics:aws_ru_radar_ping"
-    ]
-  },
-  "aws_ru_radar_lock": {
-    "category": "block",
-    "subtitle": "subtitles.wariumtactics.aws_ru_radar_lock",
-    "sounds": [
-      "wariumtactics:aws_ru_radar_lock"
-    ]
-  },
-  "aws_ru_missile_launch": {
-    "category": "block",
-    "subtitle": "subtitles.wariumtactics.aws_ru_missile_launch",
-    "sounds": [
-      "wariumtactics:aws_ru_missile_launch"
-    ]
-  },
-  "rac_distant_shot": {
-    "category": "block",
-    "sounds": [
-      "wariumtactics:rac_distant_shot"
-    ]
-  },
-  "rac_distant_brttt": {
-    "category": "block",
-    "sounds": [
-      "wariumtactics:rac_distant_brttt"
-    ]
-  }
+    "tinnitus":  {
+                     "category":  "player",
+                     "subtitle":  "subtitles.wariumtactics.tinnitus",
+                     "sounds":  [
+                                    "wariumtactics:tinnitus"
+                                ]
+                 },
+    "air_raid":  {
+                     "category":  "block",
+                     "subtitle":  "subtitles.wariumtactics.air_raid",
+                     "sounds":  [
+                                    {
+                                        "name":  "wariumtactics:air_raid",
+                                        "stream":  true
+                                    }
+                                ]
+                 },
+    "bigboss":  {
+                    "category":  "player",
+                    "subtitle":  "subtitles.wariumtactics.bigboss",
+                    "sounds":  [
+                                   {
+                                       "name":  "wariumtactics:bigboss",
+                                       "stream":  true
+                                   }
+                               ]
+                },
+    "aws_ru_radar_ping":  {
+                              "category":  "block",
+                              "subtitle":  "subtitles.wariumtactics.aws_ru_radar_ping",
+                              "sounds":  [
+                                             "wariumtactics:aws_ru_radar_ping"
+                                         ]
+                          },
+    "aws_ru_radar_lock":  {
+                              "category":  "block",
+                              "subtitle":  "subtitles.wariumtactics.aws_ru_radar_lock",
+                              "sounds":  [
+                                             "wariumtactics:aws_ru_radar_lock"
+                                         ]
+                          },
+    "aws_ru_missile_launch":  {
+                                  "category":  "block",
+                                  "subtitle":  "subtitles.wariumtactics.aws_ru_missile_launch",
+                                  "sounds":  [
+                                                 "wariumtactics:aws_ru_missile_launch"
+                                             ]
+                              },
+    "rac_distant_shot":  {
+                             "category":  "block",
+                             "sounds":  [
+                                            "wariumtactics:rac_distant_shot"
+                                        ]
+                         },
+    "rac_distant_brttt":  {
+                              "category":  "block",
+                              "sounds":  [
+                                             "wariumtactics:rac_distant_brttt"
+                                         ]
+                          }
 }

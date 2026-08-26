@@ -1,0 +1,24 @@
+{
+  "name": "TV Ordnance",
+  "icon": "wariumtactics:tv_ordinance_nose_warhead",
+  "category": "wariumtactics:ordnance",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:tv_ordinance_nose_warhead",
+      "title": "TV Nose",
+      "text": "The TV Ordinance Nose Warhead turns compatible ordnance into a manually guided camera weapon. After launch, the operator views through the missile camera and steers until impact."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:tv_ordinance_nose_warhead",
+      "text": "Press Shift while in TV view to abort/exit. The missile self-destructs and the view returns without intentionally dismounting the player from a VS seat."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Launch Tips",
+      "text": "Mount TV ordnance so its initial path is clear. The launch tries to bias slightly upward to avoid ground contact, but low or blocked mounts can still collide immediately."
+    }
+  ]
+}

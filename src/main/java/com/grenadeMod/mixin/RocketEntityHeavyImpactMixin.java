@@ -1,7 +1,7 @@
 package com.grenadeMod.mixin;
 
+import com.grenadeMod.compat.WariumExplosionCompat;
 import net.mcreator.crustychunks.entity.RocketEntity;
-import net.mcreator.crustychunks.procedures.LargeExplosionProcedure;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -63,7 +63,6 @@ public abstract class RocketEntityHeavyImpactMixin {
 
     /** Use the same explosion chain CrustyChunks uses for the large_rocket entity. */
     private static void explodeLargeRocket(Level level, Vec3 hit) {
-        // LargeExplosionProcedure.execute(LevelAccessor, x, y, z)
-        LargeExplosionProcedure.execute(level, hit.x, hit.y, hit.z);
+        WariumExplosionCompat.large(level, hit.x, hit.y, hit.z);
     }
 }

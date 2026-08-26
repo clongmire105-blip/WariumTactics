@@ -7,6 +7,11 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+/**
+ * The catalogue of sound-event IDs.  The actual audio files and their options
+ * live in {@code assets/wariumtactics/sounds.json}; this class makes those IDs
+ * available to Java gameplay and client code.
+ */
 public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS =
             DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, grenadeMod.MODID);
@@ -19,10 +24,6 @@ public class ModSounds {
 
     public static final RegistryObject<SoundEvent> BIG_BOSS = SOUND_EVENTS.register("bigboss",
             () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(grenadeMod.MODID, "bigboss")));
-
-    public static final RegistryObject<SoundEvent> SHORTSTOP_SEARCH_N_FIRE = SOUND_EVENTS.register("short_stopsearchnfire",
-            () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(grenadeMod.MODID, "shortstop_searchnfire")));
-
 
     public static final RegistryObject<SoundEvent> AWS_RU_RADAR_PING = SOUND_EVENTS.register("aws_ru_radar_ping",
             () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(grenadeMod.MODID, "aws_ru_radar_ping")));

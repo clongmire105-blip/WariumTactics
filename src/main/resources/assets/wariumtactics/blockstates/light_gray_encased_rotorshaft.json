@@ -1,0 +1,27 @@
+﻿{
+    "variants":  {
+                     "facing=north":  {
+                                          "model":  "wariumtactics:block/light_gray_encased_rotorshaft"
+                                      },
+                     "facing=east":  {
+                                         "model":  "wariumtactics:block/light_gray_encased_rotorshaft",
+                                         "y":  90
+                                     },
+                     "facing=south":  {
+                                          "model":  "wariumtactics:block/light_gray_encased_rotorshaft",
+                                          "y":  180
+                                      },
+                     "facing=west":  {
+                                         "model":  "wariumtactics:block/light_gray_encased_rotorshaft",
+                                         "y":  270
+                                     },
+                     "facing=up":  {
+                                       "model":  "wariumtactics:block/light_gray_encased_rotorshaft",
+                                       "x":  270
+                                   },
+                     "facing=down":  {
+                                         "model":  "wariumtactics:block/light_gray_encased_rotorshaft",
+                                         "x":  90
+                                     }
+                 }
+}

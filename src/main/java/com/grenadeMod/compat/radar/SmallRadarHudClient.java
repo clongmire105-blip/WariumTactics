@@ -1,5 +1,7 @@
 package com.grenadeMod.compat.radar;
 
+import com.grenadeMod.config.WariumTacticsClientConfig;
+import com.mojang.blaze3d.platform.Window;
 import com.grenadeMod.compat.ModNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -21,6 +23,11 @@ public final class SmallRadarHudClient {
     private static long lastUpdateTick = -9999L;
 
     public static void tick(Minecraft mc, BlockPos controlPos) {
+        if (!RadarDisplayToggleClient.isRadarScreensVisible()) {
+            clear();
+            return;
+        }
+
         if (mc == null || mc.level == null || controlPos == null) {
             clear();
             return;
@@ -45,6 +52,8 @@ public final class SmallRadarHudClient {
     }
 
     public static void update(BlockPos controlPos, ModularRadarSnapshot incoming) {
+        if (!RadarDisplayToggleClient.isRadarScreensVisible()) return;
+
         Minecraft mc = Minecraft.getInstance();
         if (incoming == null || controlPos == null) return;
         if (activeControlPos != null && !activeControlPos.equals(controlPos)) return;
@@ -64,8 +73,31 @@ public final class SmallRadarHudClient {
     }
 
     public static void renderHud(GuiGraphics gg, Font font, int screenWidth, int screenHeight, int hudColor) {
+        if (!RadarDisplayToggleClient.isRadarScreensVisible()) return;
         if (gg == null || font == null || snapshot == null || !snapshot.validRadar() || !snapshot.functional()) return;
 
+        Minecraft mc = Minecraft.getInstance();
+        Window window = mc == null ? null : mc.getWindow();
+        int forcedScale = WariumTacticsClientConfig.RADAR_HUD_GUI_SCALE.get();
+        double minecraftScale = window == null ? 0.0D : window.getGuiScale();
+
+        if (forcedScale > 0 && minecraftScale > 0.0D) {
+            double poseScale = forcedScale / minecraftScale;
+            if (Math.abs(poseScale - 1.0D) > 1.0E-4D) {
+                int virtualWidth = Math.max(1, (int) Math.ceil(screenWidth / poseScale));
+                int virtualHeight = Math.max(1, (int) Math.ceil(screenHeight / poseScale));
+                gg.pose().pushPose();
+                gg.pose().scale((float) poseScale, (float) poseScale, 1.0F);
+                renderHudUnscaled(gg, font, virtualWidth, virtualHeight, hudColor);
+                gg.pose().popPose();
+                return;
+            }
+        }
+
+        renderHudUnscaled(gg, font, screenWidth, screenHeight, hudColor);
+    }
+
+    private static void renderHudUnscaled(GuiGraphics gg, Font font, int screenWidth, int screenHeight, int hudColor) {
         int left = Math.max(SCREEN_MARGIN, screenWidth - PANEL_WIDTH - SCREEN_MARGIN);
         int top = Math.max(SCREEN_MARGIN, screenHeight - PANEL_HEIGHT - SCREEN_MARGIN);
         int right = left + PANEL_WIDTH;
@@ -127,7 +159,7 @@ public final class SmallRadarHudClient {
             int px = cx + (int) Math.round(scaledRight);
             int py = cy - (int) Math.round(scaledAhead);
             if (target.selected()) {
-                drawDiamond(gg, px, py, 3, 0xFFFF3030, 0xFF290000);
+                drawCircle(gg, px, py, 4, 0xFF339CFF, 0xFF001C44);
             } else {
                 gg.fill(px - 2, py - 2, px + 3, py + 3, 0xFF2AFF7A);
                 gg.renderOutline(px - 3, py - 3, 7, 7, 0xFF001A08);
@@ -142,7 +174,7 @@ public final class SmallRadarHudClient {
             return;
         }
 
-        int labelColor = target.selected() ? 0xFFFF3030 : hudColor;
+        int labelColor = target.selected() ? 0xFF339CFF : hudColor;
         gg.drawString(font, "TGT " + target.slot() + (target.selected() ? " ACTIVE" : " LOCK"), x, y, labelColor, true);
         gg.drawString(font, "DST " + meters(target.distance()), x, y + 10, 0xFFB5FFD0, false);
         gg.drawString(font, String.format(java.util.Locale.ROOT, "REL %.1f  CLS %.1f", target.relativeSpeed(), target.closingSpeed()), x, y + 20, 0xFFB5FFD0, false);
@@ -173,6 +205,19 @@ public final class SmallRadarHudClient {
             drawLine(gg, prevX, prevY, x, y, color);
             prevX = x;
             prevY = y;
+        }
+    }
+
+    private static void drawCircle(GuiGraphics gg, int cx, int cy, int r, int fillColor, int outlineColor) {
+        for (int dy = -r - 1; dy <= r + 1; dy++) {
+            for (int dx = -r - 1; dx <= r + 1; dx++) {
+                int d2 = dx * dx + dy * dy;
+                if (d2 <= (r + 1) * (r + 1) && d2 >= (r - 1) * (r - 1)) {
+                    gg.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, outlineColor);
+                } else if (d2 <= r * r) {
+                    gg.fill(cx + dx, cy + dy, cx + dx + 1, cy + dy + 1, fillColor);
+                }
+            }
         }
     }
 

@@ -76,7 +76,7 @@ public final class MissileWarningLinkHandler {
 
         Player player = event.getEntity();
         if (!alreadyLinked) {
-            player.displayClientMessage(Component.literal("Linked Successfully!").withStyle(ChatFormatting.GOLD), true);
+            player.displayClientMessage(Component.literal("Link Succesful!").withStyle(ChatFormatting.GOLD), true);
         }
 
         event.setCanceled(true);

@@ -3,7 +3,9 @@ package com.grenadeMod.compat.fuel;
 import com.grenadeMod.compat.ModNetworking;
 import com.grenadeMod.compat.aws.MissileWarningHudClient;
 import com.grenadeMod.compat.hud.VehicleHudState;
+import com.grenadeMod.compat.hud.HudFeatureConfig;
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import com.grenadeMod.compat.radar.SmallRadarHudClient;
 import com.grenadeMod.compat.weapon.RequestWeaponHudC2SPacket;
 import com.grenadeMod.grenadeMod;
@@ -46,6 +48,7 @@ public class FuelHudClient {
     private static final int DEFAULT_HUD_COLOR = 0xFF55FF55;
     private static int hudColor = DEFAULT_HUD_COLOR;
     private static boolean hudEnabled = true;
+    private static int hudFeatureMask = HudFeatureConfig.ALL;
 
     private static long lastRequestGameTime = -9999;
     private static long lastWeaponReqGameTime = -9999;
@@ -59,7 +62,7 @@ public class FuelHudClient {
     private static String cachedZLine = "";
     private static String cachedPitchLine = null;
     private static String cachedRollLine = null;
-    private static String cachedSpeedLine = "SPD  0.0 m/s";
+    private static String cachedSpeedLine = "SPD   0.0 m/s";
     private static String cachedExternalFuelLine = null;
     private static final List<String> cachedFuelLines = new ArrayList<>();
 
@@ -79,6 +82,10 @@ public class FuelHudClient {
         }
 
         Player player = mc.player;
+        if (TvMissileClientState.isViewing()) {
+            clearHudState();
+            return;
+        }
         BlockPos controlPos = resolveLinkedControlPos(player);
         if (controlPos == null) {
             clearHudState();
@@ -94,13 +101,18 @@ public class FuelHudClient {
                 var tag = be.getPersistentData();
                 hudColor = tag.contains("HudColor") ? tag.getInt("HudColor") : DEFAULT_HUD_COLOR;
                 hudEnabled = !tag.contains("HudEnabled") || tag.getBoolean("HudEnabled");
+                hudFeatureMask = tag.contains("HudFeatureMask")
+                        ? HudFeatureConfig.sanitize(tag.getInt("HudFeatureMask"))
+                        : HudFeatureConfig.ALL;
             } else {
                 hudColor = DEFAULT_HUD_COLOR;
                 hudEnabled = true;
+                hudFeatureMask = HudFeatureConfig.ALL;
             }
         } catch (Throwable ignored) {
             hudColor = DEFAULT_HUD_COLOR;
             hudEnabled = true;
+            hudFeatureMask = HudFeatureConfig.ALL;
         }
 
         // Update local telemetry estimates once per tick.
@@ -116,25 +128,36 @@ public class FuelHudClient {
         long gt = mc.level.getGameTime();
 
         // Throttle fuel summary requests or refresh immediately when control node changes.
-        if (gt - lastRequestGameTime >= 20
+        if ((isFeatureEnabled(HudFeatureConfig.FUEL) || isFeatureEnabled(HudFeatureConfig.TRANSPONDER))
+                && (gt - lastRequestGameTime >= 20
                 || FuelClientState.lastControlPos == null
-                || !FuelClientState.lastControlPos.equals(activeControlPos)) {
+                || !FuelClientState.lastControlPos.equals(activeControlPos))) {
             ModNetworking.INSTANCE.sendToServer(new RequestFuelSummaryC2SPacket(activeControlPos));
             lastRequestGameTime = gt;
         }
 
-        // Weapon HUD snapshot (server-side), throttled to once per second.
-        if (gt - lastWeaponReqGameTime >= 20) {
+        // The turret indicator needs a smoother cadence than the text-only weapon snapshot.
+        int weaponRequestInterval = isFeatureEnabled(HudFeatureConfig.TURRET_INDICATOR) ? 5 : 20;
+        if ((isFeatureEnabled(HudFeatureConfig.WEAPONS) || isFeatureEnabled(HudFeatureConfig.TURRET_INDICATOR))
+                && gt - lastWeaponReqGameTime >= weaponRequestInterval) {
             int ch = readSeatChannelIfPossible(player);
             ModNetworking.INSTANCE.sendToServer(new RequestWeaponHudC2SPacket(activeControlPos, ch));
             lastWeaponReqGameTime = gt;
         }
 
         // Small radar minimap HUD: lightweight snapshot request, no world/area scan on the client.
-        SmallRadarHudClient.tick(mc, activeControlPos);
+        if (isFeatureEnabled(HudFeatureConfig.RADAR)) {
+            SmallRadarHudClient.tick(mc, activeControlPos);
+        } else {
+            SmallRadarHudClient.clear();
+        }
 
         // Linked missile-warning HUD: display only; warning block still performs native WariumVS detection.
-        MissileWarningHudClient.tick(mc, activeControlPos);
+        if (isFeatureEnabled(HudFeatureConfig.MISSILE_WARNING)) {
+            MissileWarningHudClient.tick(mc, activeControlPos);
+        } else {
+            MissileWarningHudClient.clear();
+        }
     }
 
     @SubscribeEvent
@@ -143,7 +166,7 @@ public class FuelHudClient {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        if (RsCameraClientState.isViewing()) return;
+        if (RsCameraClientState.isViewing() || TvMissileClientState.isViewing()) return;
         if (activeControlPos == null || !hudEnabled) return;
 
         GuiGraphics gg = event.getGuiGraphics();
@@ -155,10 +178,14 @@ public class FuelHudClient {
         // -------------------------
         // Compass tape (top-center)
         // -------------------------
-        renderCompassTape(gg, font, sw, 8, VehicleHudState.headingDeg);
+        if (isFeatureEnabled(HudFeatureConfig.COMPASS)) {
+            renderCompassTape(gg, font, sw, 8, VehicleHudState.headingDeg);
+        }
 
         // Linked missile warning text, centered just below the compass tape.
-        MissileWarningHudClient.renderHud(gg, font, sw, hudColor);
+        if (isFeatureEnabled(HudFeatureConfig.MISSILE_WARNING)) {
+            MissileWarningHudClient.renderHud(gg, font, sw, hudColor);
+        }
 
         // -------------------------
         // Coordinates (under compass-left) + Pitch/Roll/Speed (under compass-right)
@@ -173,33 +200,56 @@ public class FuelHudClient {
         int lineH = font.lineHeight + 2;
         int infoBaseY = 46;
 
-        gg.drawString(font, cachedXLine, compassLeftEndX, infoBaseY, hudColor, true);
-        gg.drawString(font, cachedYLine, compassLeftEndX, infoBaseY + lineH, hudColor, true);
-        gg.drawString(font, cachedZLine, compassLeftEndX, infoBaseY + (2 * lineH), hudColor, true);
+        if (isFeatureEnabled(HudFeatureConfig.COORDINATES)) {
+            gg.drawString(font, cachedXLine, compassLeftEndX, infoBaseY, hudColor, true);
+            gg.drawString(font, cachedYLine, compassLeftEndX, infoBaseY + lineH, hudColor, true);
+            gg.drawString(font, cachedZLine, compassLeftEndX, infoBaseY + (2 * lineH), hudColor, true);
+        }
 
-        if (cachedPitchLine != null) {
-            drawRightAligned(gg, font, cachedPitchLine, compassRightEndX, infoBaseY, hudColor, true);
+        int attitudeWidth = Math.max(
+                Math.max(cachedPitchLine == null ? 0 : font.width(cachedPitchLine),
+                        cachedRollLine == null ? 0 : font.width(cachedRollLine)),
+                font.width(cachedSpeedLine));
+        int attitudeLeftX = compassRightEndX - attitudeWidth;
+        if (isFeatureEnabled(HudFeatureConfig.ATTITUDE) && cachedPitchLine != null) {
+            gg.drawString(font, cachedPitchLine, attitudeLeftX, infoBaseY, hudColor, true);
         }
-        if (cachedRollLine != null) {
-            drawRightAligned(gg, font, cachedRollLine, compassRightEndX, infoBaseY + lineH, hudColor, true);
+        if (isFeatureEnabled(HudFeatureConfig.ATTITUDE) && cachedRollLine != null) {
+            gg.drawString(font, cachedRollLine, attitudeLeftX, infoBaseY + lineH, hudColor, true);
         }
-        drawRightAligned(gg, font, cachedSpeedLine, compassRightEndX, infoBaseY + (2 * lineH), hudColor, true);
+        if (isFeatureEnabled(HudFeatureConfig.SPEED)) {
+            gg.drawString(font, cachedSpeedLine, attitudeLeftX, infoBaseY + (2 * lineH), hudColor, true);
+        }
+
+        String transponderCode = FuelClientState.transponderCode.isBlank()
+                ? "xxxx"
+                : FuelClientState.transponderCode;
+        String transponderLine = "XPDR [" + transponderCode + "]";
+        int transponderHotbarLeft = (sw / 2) - 91;
+        int transponderX = Math.max(10, transponderHotbarLeft - 170);
+        if (isFeatureEnabled(HudFeatureConfig.TRANSPONDER)) {
+            gg.drawString(font, transponderLine, transponderX, sh / 2, hudColor, true);
+        }
 
         // -------------------------
         // Fuel (left of hotbar)
         // -------------------------
         int hotbarLeft = (sw / 2) - 91;
         int xLeft = Math.max(10, hotbarLeft - 170);
-        int fuelY = sh - 72;
+        int fuelY = sh - 72 - (font.lineHeight + 2);
+        int fuelLineY = fuelY + (font.lineHeight + 2);
 
-        if (cachedExternalFuelLine != null) {
-            gg.drawString(font, cachedExternalFuelLine, xLeft, fuelY - (font.lineHeight + 2), hudColor, true);
-        }
+        if (isFeatureEnabled(HudFeatureConfig.FUEL)) {
+            gg.drawString(font, "FUEL", xLeft, fuelY, hudColor, true);
+            if (cachedExternalFuelLine != null) {
+                gg.drawString(font, cachedExternalFuelLine, xLeft, fuelLineY, hudColor, true);
+                fuelLineY += (font.lineHeight + 2);
+            }
 
-        int fuelLineY = fuelY;
-        for (String fuelLine : cachedFuelLines) {
-            gg.drawString(font, fuelLine, xLeft, fuelLineY, hudColor, true);
-            fuelLineY += (font.lineHeight + 2);
+            for (String fuelLine : cachedFuelLines) {
+                gg.drawString(font, fuelLine, xLeft, fuelLineY, hudColor, true);
+                fuelLineY += (font.lineHeight + 2);
+            }
         }
 
         // -------------------------
@@ -207,19 +257,30 @@ public class FuelHudClient {
         // -------------------------
         int wx = (sw / 2) + 92;
         int wy = sh - 72;
-        gg.drawString(font, "TGRTS: " + com.grenadeMod.compat.weapon.WeaponClientState.radarTargets, wx, wy - (font.lineHeight + 2), hudColor, true);
-        gg.drawString(font, "CH " + com.grenadeMod.compat.weapon.WeaponClientState.channel, wx, wy, hudColor, true);
-        int ly = wy + (font.lineHeight + 2);
-        int shown = 0;
-        for (String lineText : com.grenadeMod.compat.weapon.WeaponClientState.lines) {
-            gg.drawString(font, lineText, wx, ly, hudColor, true);
-            ly += (font.lineHeight + 2);
-            shown++;
-            if (shown >= 6) break;
+        if (isFeatureEnabled(HudFeatureConfig.WEAPONS)) {
+            gg.drawString(font, "TGRTS: " + com.grenadeMod.compat.weapon.WeaponClientState.radarTargets, wx, wy - (font.lineHeight + 2), hudColor, true);
+            gg.drawString(font, "CH " + com.grenadeMod.compat.weapon.WeaponClientState.channel, wx, wy, hudColor, true);
+            int ly = wy + (font.lineHeight + 2);
+            int shown = 0;
+            for (String lineText : com.grenadeMod.compat.weapon.WeaponClientState.lines) {
+                gg.drawString(font, lineText, wx, ly, hudColor, true);
+                ly += (font.lineHeight + 2);
+                shown++;
+                if (shown >= 6) break;
+            }
+        }
+
+        if (isFeatureEnabled(HudFeatureConfig.TURRET_INDICATOR)) {
+            int turretCenterX = attitudeLeftX + attitudeWidth + 34;
+            int turretCenterY = infoBaseY + (2 * lineH) + (font.lineHeight / 2);
+            renderTurretIndicator(gg, turretCenterX, turretCenterY, hudColor,
+                    com.grenadeMod.compat.weapon.WeaponClientState.turretAngleDegrees);
         }
 
         // Non-blocking small-radar minimap. This stays out of the center view so pilots can keep flying.
-        SmallRadarHudClient.renderHud(gg, font, sw, sh, hudColor);
+        if (isFeatureEnabled(HudFeatureConfig.RADAR)) {
+            SmallRadarHudClient.renderHud(gg, font, sw, sh, hudColor);
+        }
     }
 
     private static void rebuildCachedHudText(Minecraft mc, Player player, BlockPos controlPos) {
@@ -234,11 +295,10 @@ public class FuelHudClient {
         Entity seat = player.getVehicle();
         if (seat != null) {
             Attitude att = readVsShipAttitude(player, controlPos);
-            Integer pitch = att != null ? att.pitchDeg : readSeatPitch(seat);
-            Integer roll = att != null ? att.rollDeg : readSeatRoll(seat);
-
-            if (pitch != null) pitch = -pitch;
-            if (roll != null) roll = -roll;
+            // WariumVS exposes these axes opposite to the labels used by its pilot
+            // HUD. Swap the sources so PITCH and ROLL describe the visible motion.
+            Integer pitch = att != null ? att.rollDeg : readSeatRoll(seat);
+            Integer roll = att != null ? att.pitchDeg : readSeatPitch(seat);
 
             if (pitch != null) {
                 cachedPitchLine = "PITCH " + pitch + "°";
@@ -265,7 +325,7 @@ public class FuelHudClient {
             String extLabel = simplifyFluidLabel(extId).toUpperCase(Locale.ROOT);
             if (extLabel.isBlank()) extLabel = "EMPTY";
             cachedExternalFuelLine = "EXTERNAL " + extLabel + " "
-                    + FuelClientState.externalAmount + "/" + FuelClientState.externalCapacity;
+                    + FuelClientState.externalAmount + " / " + FuelClientState.externalCapacity + " mB";
         }
 
         int line = 0;
@@ -275,28 +335,91 @@ public class FuelHudClient {
             long cap = e.getValue()[1];
 
             String label = simplifyFluidLabel(fluidId).toUpperCase(Locale.ROOT);
-            cachedFuelLines.add("FUEL " + label + " " + amt + " / " + cap + " mB");
+            cachedFuelLines.add(label + " " + amt + " / " + cap + " mB");
             line++;
             if (line >= 4) break;
         }
+
+        if (cachedExternalFuelLine == null && cachedFuelLines.isEmpty()) {
+            if (FuelClientState.totalCapacityAll > 0L) {
+                cachedFuelLines.add("EMPTY 0 / " + FuelClientState.totalCapacityAll + " mB");
+            } else {
+                cachedFuelLines.add("NO SOURCE LINKED");
+            }
+        }
+    }
+
+    public static int currentHudColor() {
+        return hudColor;
+    }
+
+    public static boolean isFeatureEnabled(int feature) {
+        return hudEnabled && activeControlPos != null && (hudFeatureMask & feature) != 0;
+    }
+
+    public static boolean isHudActive() {
+        return hudEnabled && activeControlPos != null;
     }
 
     private static void clearHudState() {
         activeControlPos = null;
         hudColor = DEFAULT_HUD_COLOR;
         hudEnabled = true;
+        hudFeatureMask = HudFeatureConfig.ALL;
         cachedXLine = "";
         cachedYLine = "";
         cachedZLine = "";
         cachedPitchLine = null;
         cachedRollLine = null;
-        cachedSpeedLine = "SPD  0.0 m/s";
+        cachedSpeedLine = "SPD   0.0 m/s";
         cachedExternalFuelLine = null;
         cachedFuelLines.clear();
         FuelClientState.clear();
         VehicleHudState.clear();
         SmallRadarHudClient.clear();
         MissileWarningHudClient.clear();
+        com.grenadeMod.compat.weapon.WeaponClientState.clear();
+    }
+
+    private static void renderTurretIndicator(GuiGraphics graphics, int centerX, int centerY,
+                                              int color, float angleDegrees) {
+        if (!Float.isFinite(angleDegrees)) return;
+        int cx = centerX;
+        int cy = centerY;
+
+        // Large hollow turret planform, kept clear of the minimap and weapon text.
+        int[] px = {cx, cx + 12, cx + 8, cx - 8, cx - 12};
+        int[] py = {cy - 13, cy - 4, cy + 11, cy + 11, cy - 4};
+        for (int i = 0; i < px.length; i++) {
+            int next = (i + 1) % px.length;
+            drawHudLine(graphics, px[i], py[i], px[next], py[next], color);
+        }
+
+        double radians = Math.toRadians(angleDegrees);
+        int endX = cx + (int) Math.round(Math.sin(radians) * 28.0D);
+        int endY = cy - (int) Math.round(Math.cos(radians) * 28.0D);
+        drawHudLine(graphics, cx, cy, endX, endY, color);
+    }
+
+    private static void drawHudLine(GuiGraphics graphics, int x0, int y0, int x1, int y1, int color) {
+        int dx = Math.abs(x1 - x0);
+        int sx = x0 < x1 ? 1 : -1;
+        int dy = -Math.abs(y1 - y0);
+        int sy = y0 < y1 ? 1 : -1;
+        int error = dx + dy;
+        while (true) {
+            graphics.fill(x0, y0, x0 + 1, y0 + 1, color);
+            if (x0 == x1 && y0 == y1) break;
+            int twice = 2 * error;
+            if (twice >= dy) {
+                error += dy;
+                x0 += sx;
+            }
+            if (twice <= dx) {
+                error += dx;
+                y0 += sy;
+            }
+        }
     }
 
     /**

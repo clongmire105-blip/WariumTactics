@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "wariumtactics:hydra_rocket_projectile",
+    "wariumtactics:hydra_wp_rocket_projectile",
+    "wariumtactics:tv_ordinance_missile",
+    "wariumtactics:tv_ordinance_bomb",
+    "wariumtactics:strike_ordinance_missile"
+  ]
+}

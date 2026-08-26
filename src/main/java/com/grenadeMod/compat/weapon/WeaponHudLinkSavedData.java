@@ -19,8 +19,13 @@ public class WeaponHudLinkSavedData extends SavedData {
     private static final String TAG_CONTROL = "Control";
     private static final String TAG_CHANNEL = "Channel";
     private static final String TAG_WEAPONS = "Weapons";
+    private static final String TAG_ROTATOR_ENTRIES = "RotatorEntries";
+    private static final String TAG_SEAT_ENTRIES = "SeatEntries";
+    private static final String TAG_TARGETS = "Targets";
 
     private final Map<BlockPos, Map<Integer, Set<BlockPos>>> links = new HashMap<>();
+    private final Map<BlockPos, Set<BlockPos>> rotatorLinks = new HashMap<>();
+    private final Map<BlockPos, Set<BlockPos>> seatLinks = new HashMap<>();
 
     public static WeaponHudLinkSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(WeaponHudLinkSavedData::load, WeaponHudLinkSavedData::new, TAG_ROOT);
@@ -49,6 +54,14 @@ public class WeaponHudLinkSavedData extends SavedData {
      */
     public Map<BlockPos, Map<Integer, Set<BlockPos>>> getLinksView() {
         return Collections.unmodifiableMap(links);
+    }
+
+    public Set<BlockPos> getLinkedRotators(BlockPos controlPos) {
+        return rotatorLinks.getOrDefault(controlPos, Collections.emptySet());
+    }
+
+    public Set<BlockPos> getLinkedSeats(BlockPos controlPos) {
+        return seatLinks.getOrDefault(controlPos, Collections.emptySet());
     }
 
     public void linkWeapon(BlockPos controlPos, int channel, BlockPos weaponPos) {
@@ -84,31 +97,122 @@ public class WeaponHudLinkSavedData extends SavedData {
         setDirty();
     }
 
+    public void linkRotator(BlockPos controlPos, BlockPos rotatorPos) {
+        linkComponent(rotatorLinks, controlPos, rotatorPos);
+    }
+
+    public void unlinkRotator(BlockPos controlPos, BlockPos rotatorPos) {
+        unlinkComponent(rotatorLinks, controlPos, rotatorPos);
+    }
+
+    public void linkSeat(BlockPos controlPos, BlockPos seatPos) {
+        linkComponent(seatLinks, controlPos, seatPos);
+    }
+
+    public void unlinkSeat(BlockPos controlPos, BlockPos seatPos) {
+        unlinkComponent(seatLinks, controlPos, seatPos);
+    }
+
+    private void linkComponent(Map<BlockPos, Set<BlockPos>> componentLinks,
+                               BlockPos controlPos, BlockPos componentPos) {
+        if (componentLinks.computeIfAbsent(controlPos, ignored -> new HashSet<>()).add(componentPos)) {
+            setDirty();
+        }
+    }
+
+    private void unlinkComponent(Map<BlockPos, Set<BlockPos>> componentLinks,
+                                 BlockPos controlPos, BlockPos componentPos) {
+        Set<BlockPos> components = componentLinks.get(controlPos);
+        if (components == null) return;
+        if (!components.remove(componentPos)) return;
+        if (components.isEmpty()) componentLinks.remove(controlPos);
+        setDirty();
+    }
+
+    public void remapPositions(Set<BlockPos> moved, BlockPos delta) {
+        if (moved == null || moved.isEmpty() || delta == null) return;
+        Map<BlockPos, Map<Integer, Set<BlockPos>>> remapped = new HashMap<>();
+        for (Map.Entry<BlockPos, Map<Integer, Set<BlockPos>>> controlEntry : links.entrySet()) {
+            BlockPos control = remap(controlEntry.getKey(), moved, delta);
+            Map<Integer, Set<BlockPos>> channels =
+                    remapped.computeIfAbsent(control, ignored -> new HashMap<>());
+            for (Map.Entry<Integer, Set<BlockPos>> channelEntry : controlEntry.getValue().entrySet()) {
+                Set<BlockPos> weapons =
+                        channels.computeIfAbsent(channelEntry.getKey(), ignored -> new HashSet<>());
+                for (BlockPos weapon : channelEntry.getValue()) {
+                    weapons.add(remap(weapon, moved, delta));
+                }
+            }
+        }
+        links.clear();
+        links.putAll(remapped);
+        remapComponentLinks(rotatorLinks, moved, delta);
+        remapComponentLinks(seatLinks, moved, delta);
+        setDirty();
+    }
+
+    private static void remapComponentLinks(Map<BlockPos, Set<BlockPos>> componentLinks,
+                                            Set<BlockPos> moved, BlockPos delta) {
+        Map<BlockPos, Set<BlockPos>> remapped = new HashMap<>();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : componentLinks.entrySet()) {
+            BlockPos control = remap(entry.getKey(), moved, delta);
+            Set<BlockPos> components = remapped.computeIfAbsent(control, ignored -> new HashSet<>());
+            for (BlockPos component : entry.getValue()) {
+                components.add(remap(component, moved, delta));
+            }
+        }
+        componentLinks.clear();
+        componentLinks.putAll(remapped);
+    }
+
+    private static BlockPos remap(BlockPos pos, Set<BlockPos> moved, BlockPos delta) {
+        return moved.contains(pos) ? pos.offset(delta) : pos;
+    }
+
     public static WeaponHudLinkSavedData load(CompoundTag tag) {
         WeaponHudLinkSavedData data = new WeaponHudLinkSavedData();
-        if (!tag.contains(TAG_ENTRIES, Tag.TAG_LIST)) return data;
+        if (tag.contains(TAG_ENTRIES, Tag.TAG_LIST)) {
+            ListTag entries = tag.getList(TAG_ENTRIES, Tag.TAG_COMPOUND);
+            for (int i = 0; i < entries.size(); i++) {
+                CompoundTag entry = entries.getCompound(i);
+                BlockPos controlPos = BlockPos.of(entry.getLong(TAG_CONTROL));
+                int channel = entry.getInt(TAG_CHANNEL);
 
-        ListTag entries = tag.getList(TAG_ENTRIES, Tag.TAG_COMPOUND);
-        for (int i = 0; i < entries.size(); i++) {
-            CompoundTag entry = entries.getCompound(i);
-            BlockPos controlPos = BlockPos.of(entry.getLong(TAG_CONTROL));
-            int channel = entry.getInt(TAG_CHANNEL);
+                ListTag weaponsTag = entry.getList(TAG_WEAPONS, Tag.TAG_COMPOUND);
+                if (weaponsTag.isEmpty()) continue;
 
-            ListTag weaponsTag = entry.getList(TAG_WEAPONS, Tag.TAG_COMPOUND);
-            if (weaponsTag.isEmpty()) continue;
+                Set<BlockPos> weapons = new HashSet<>();
+                for (int j = 0; j < weaponsTag.size(); j++) {
+                    weapons.add(BlockPos.of(weaponsTag.getCompound(j).getLong("P")));
+                }
 
-            Set<BlockPos> weapons = new HashSet<>();
-            for (int j = 0; j < weaponsTag.size(); j++) {
-                weapons.add(BlockPos.of(weaponsTag.getCompound(j).getLong("P")));
+                if (weapons.isEmpty()) continue;
+                data.links.computeIfAbsent(controlPos, p -> new HashMap<>())
+                        .computeIfAbsent(channel, c -> new HashSet<>())
+                        .addAll(weapons);
             }
-
-            if (weapons.isEmpty()) continue;
-            data.links.computeIfAbsent(controlPos, p -> new HashMap<>())
-                    .computeIfAbsent(channel, c -> new HashSet<>())
-                    .addAll(weapons);
         }
 
+        loadComponentLinks(tag, TAG_ROTATOR_ENTRIES, data.rotatorLinks);
+        loadComponentLinks(tag, TAG_SEAT_ENTRIES, data.seatLinks);
+
         return data;
+    }
+
+    private static void loadComponentLinks(CompoundTag root, String key,
+                                           Map<BlockPos, Set<BlockPos>> componentLinks) {
+        if (!root.contains(key, Tag.TAG_LIST)) return;
+        ListTag entries = root.getList(key, Tag.TAG_COMPOUND);
+        for (int i = 0; i < entries.size(); i++) {
+            CompoundTag entry = entries.getCompound(i);
+            BlockPos control = BlockPos.of(entry.getLong(TAG_CONTROL));
+            ListTag targetsTag = entry.getList(TAG_TARGETS, Tag.TAG_COMPOUND);
+            Set<BlockPos> targets = componentLinks.computeIfAbsent(control, ignored -> new HashSet<>());
+            for (int j = 0; j < targetsTag.size(); j++) {
+                targets.add(BlockPos.of(targetsTag.getCompound(j).getLong("P")));
+            }
+            if (targets.isEmpty()) componentLinks.remove(control);
+        }
     }
 
     @Override
@@ -137,6 +241,26 @@ public class WeaponHudLinkSavedData extends SavedData {
         }
 
         tag.put(TAG_ENTRIES, entries);
+        tag.put(TAG_ROTATOR_ENTRIES, saveComponentLinks(rotatorLinks));
+        tag.put(TAG_SEAT_ENTRIES, saveComponentLinks(seatLinks));
         return tag;
+    }
+
+    private static ListTag saveComponentLinks(Map<BlockPos, Set<BlockPos>> componentLinks) {
+        ListTag entries = new ListTag();
+        for (Map.Entry<BlockPos, Set<BlockPos>> componentEntry : componentLinks.entrySet()) {
+            if (componentEntry.getValue().isEmpty()) continue;
+            CompoundTag entry = new CompoundTag();
+            entry.putLong(TAG_CONTROL, componentEntry.getKey().asLong());
+            ListTag targets = new ListTag();
+            for (BlockPos target : componentEntry.getValue()) {
+                CompoundTag targetTag = new CompoundTag();
+                targetTag.putLong("P", target.asLong());
+                targets.add(targetTag);
+            }
+            entry.put(TAG_TARGETS, targets);
+            entries.add(entry);
+        }
+        return entries;
     }
 }

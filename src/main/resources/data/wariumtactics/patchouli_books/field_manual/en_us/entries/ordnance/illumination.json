@@ -1,0 +1,26 @@
+{
+  "name": "Illumination",
+  "icon": "wariumtactics:illumination_artillery_shell",
+  "category": "wariumtactics:ordnance",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:illumination_flare_charge",
+      "title": "Flare Charge",
+      "text": "Illumination Flare Charges are the base component for star shells and other flare-based tools."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:illumination_mortar_shell",
+      "title": "Star Mortar",
+      "text": "Star Mortar Shells light an area from above. They help spot vehicles, infantry, and fortifications at night or in smoke-darkened fights."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:illumination_artillery_shell",
+      "title": "Star Artillery",
+      "text": "Star Artillery Shells bring the same concept to larger artillery delivery. Use them before assaults, counterbattery spotting, or night air attacks."
+    }
+  ]
+}

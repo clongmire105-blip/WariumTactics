@@ -1,0 +1,21 @@
+{
+    "replace":  false,
+    "values":  [
+                   "wariumtactics:black_encased_rotorshaft",
+                   "wariumtactics:brown_encased_rotorshaft",
+                   "wariumtactics:cyan_encased_rotorshaft",
+                   "wariumtactics:gray_encased_rotorshaft",
+                   "wariumtactics:green_encased_rotorshaft",
+                   "wariumtactics:light_gray_encased_rotorshaft",
+                   "wariumtactics:lime_encased_rotorshaft",
+                   "wariumtactics:magenta_encased_rotorshaft",
+                   "wariumtactics:orange_encased_rotorshaft",
+                   "wariumtactics:pink_encased_rotorshaft",
+                   "wariumtactics:purple_encased_rotorshaft",
+                   "wariumtactics:red_encased_rotorshaft",
+                   "wariumtactics:white_encased_rotorshaft",
+                   "wariumtactics:yellow_encased_rotorshaft",
+                   "wariumtactics:blue_encased_rotorshaft",
+                   "wariumtactics:light_blue_encased_rotorshaft"
+               ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Armor & Area Denial",
+  "icon": "wariumtactics:cluster_of_mines",
+  "category": "wariumtactics:explosives",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:cluster_of_mines",
+      "title": "Cluster of Mines",
+      "text": "A Cluster of Mines is a dense area-denial payload. It can be placed directly or delivered by the mine-cluster warhead where supported."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Practical Use",
+      "text": "Mines and ERA are strongest when they shape movement. Force enemies into predictable lanes, protect your own weak arcs, and leave safe routes marked for friendly crews."
+    }
+  ]
+}

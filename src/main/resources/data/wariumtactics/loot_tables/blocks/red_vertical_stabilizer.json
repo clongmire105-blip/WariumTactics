@@ -1,0 +1,20 @@
+{
+    "type":  "minecraft:block",
+    "random_sequence":  "wariumtactics:blocks/red_vertical_stabilizer",
+    "pools":  [
+                  {
+                      "rolls":  1,
+                      "entries":  [
+                                      {
+                                          "type":  "minecraft:item",
+                                          "name":  "wariumtactics:red_vertical_stabilizer",
+                                          "functions":  [
+                                                            {
+                                                                "function":  "minecraft:explosion_decay"
+                                                            }
+                                                        ]
+                                      }
+                                  ]
+                  }
+              ]
+}

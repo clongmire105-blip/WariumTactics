@@ -25,6 +25,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
@@ -36,6 +39,20 @@ public class RsCameraBlock extends Block implements EntityBlock {
     private static final ResourceLocation MULTI_ATTACHMENT_TOOL_ID = new ResourceLocation("valkyrien_warium", "multi_attatchment_tool");
     private static final ResourceLocation ALUMINUM_PLATING_ID = new ResourceLocation("crusty_chunks", "aluminum_plating");
     private static final ResourceLocation STEEL_PLATING_ID = new ResourceLocation("crusty_chunks", "steel_plating");
+
+    // Exact outline/collision volumes from WariumVS's Laser Designator block.
+    private static final VoxelShape SHAPE_NORTH = Shapes.or(
+            Block.box(3.0D, 3.0D, 6.0D, 13.0D, 13.0D, 16.0D),
+            Block.box(4.0D, 4.0D, 2.0D, 12.0D, 12.0D, 6.0D));
+    private static final VoxelShape SHAPE_SOUTH = Shapes.or(
+            Block.box(3.0D, 3.0D, 0.0D, 13.0D, 13.0D, 10.0D),
+            Block.box(4.0D, 4.0D, 10.0D, 12.0D, 12.0D, 14.0D));
+    private static final VoxelShape SHAPE_EAST = Shapes.or(
+            Block.box(0.0D, 3.0D, 3.0D, 10.0D, 13.0D, 13.0D),
+            Block.box(10.0D, 4.0D, 4.0D, 14.0D, 12.0D, 12.0D));
+    private static final VoxelShape SHAPE_WEST = Shapes.or(
+            Block.box(6.0D, 3.0D, 3.0D, 16.0D, 13.0D, 13.0D),
+            Block.box(2.0D, 4.0D, 4.0D, 6.0D, 12.0D, 12.0D));
 
     public RsCameraBlock(Properties props) {
         super(props);
@@ -51,6 +68,21 @@ public class RsCameraBlock extends Block implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         Direction facing = ctx.getHorizontalDirection().getOpposite();
         return this.defaultBlockState().setValue(FACING, facing);
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return shapeFor(state.getValue(FACING));
+    }
+
+    @Override
+    public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return shapeFor(state.getValue(FACING));
+    }
+
+    @Override
+    public VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
+        return Shapes.empty();
     }
 
     @Override
@@ -143,5 +175,15 @@ public class RsCameraBlock extends Block implements EntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new RsCameraBlockEntity(pos, state);
+    }
+
+    private static VoxelShape shapeFor(Direction facing) {
+        return switch (facing) {
+            case NORTH -> SHAPE_NORTH;
+            case SOUTH -> SHAPE_SOUTH;
+            case EAST -> SHAPE_EAST;
+            case WEST -> SHAPE_WEST;
+            default -> SHAPE_NORTH;
+        };
     }
 }

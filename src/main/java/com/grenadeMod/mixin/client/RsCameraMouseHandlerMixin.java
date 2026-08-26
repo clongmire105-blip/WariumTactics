@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +23,7 @@ public class RsCameraMouseHandlerMixin {
 
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     private void wariumtactics$rsCameraTurnPlayer(CallbackInfo ci) {
-        if (!RsCameraClientState.isViewing()) return;
+        if (!RsCameraClientState.isViewing() && !TvMissileClientState.isViewing()) return;
 
         // Consume accumulated mouse deltas so vanilla does not rotate the real player.
         final double dx = this.accumulatedDX; // horizontal
@@ -47,14 +48,18 @@ public class RsCameraMouseHandlerMixin {
         // Mouse dy is typically negative when moving up, so we invert here.
         double pitchDeltaDeg = (-dy) * mult * 0.15D;
 
-        // Zoom: tighter turn rate
-        if (RsCameraClientState.isZoomed()) {
+        // Zoom: tighter turn rate for the fixed RS camera only. TV missile mode always uses direct missile view authority.
+        if (RsCameraClientState.isViewing() && RsCameraClientState.isZoomed()) {
             yawDeltaDeg *= (1.0D / 3.0D);
             pitchDeltaDeg *= (1.0D / 3.0D);
         }
         if (mc.options.invertYMouse().get()) pitchDeltaDeg = -pitchDeltaDeg;
 
-        RsCameraClientState.applyMouseDelta((float) yawDeltaDeg, (float) pitchDeltaDeg);
+        if (TvMissileClientState.isViewing()) {
+            TvMissileClientState.applyMouseDelta((float) yawDeltaDeg, (float) pitchDeltaDeg);
+        } else {
+            RsCameraClientState.applyMouseDelta((float) yawDeltaDeg, (float) pitchDeltaDeg);
+        }
 
         // Prevent vanilla from applying dx/dy to the player.
         ci.cancel();

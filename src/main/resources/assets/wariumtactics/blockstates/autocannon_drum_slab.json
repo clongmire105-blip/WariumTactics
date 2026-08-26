@@ -1,0 +1,16 @@
+{
+  "multipart": [
+    { "when": { "type": "bottom", "facing": "north" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab" } },
+    { "when": { "type": "bottom", "facing": "east" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab", "y": 90 } },
+    { "when": { "type": "bottom", "facing": "south" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab", "y": 180 } },
+    { "when": { "type": "bottom", "facing": "west" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab", "y": 270 } },
+    { "when": { "type": "top", "facing": "north" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab_top" } },
+    { "when": { "type": "top", "facing": "east" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab_top", "y": 90 } },
+    { "when": { "type": "top", "facing": "south" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab_top", "y": 180 } },
+    { "when": { "type": "top", "facing": "west" }, "apply": { "model": "wariumtactics:block/autocannon_drum_slab_top", "y": 270 } },
+    { "when": { "type": "double", "facing": "north" }, "apply": { "model": "crusty_chunks:block/autocannon_drum" } },
+    { "when": { "type": "double", "facing": "east" }, "apply": { "model": "crusty_chunks:block/autocannon_drum", "y": 90 } },
+    { "when": { "type": "double", "facing": "south" }, "apply": { "model": "crusty_chunks:block/autocannon_drum", "y": 180 } },
+    { "when": { "type": "double", "facing": "west" }, "apply": { "model": "crusty_chunks:block/autocannon_drum", "y": 270 } }
+  ]
+}

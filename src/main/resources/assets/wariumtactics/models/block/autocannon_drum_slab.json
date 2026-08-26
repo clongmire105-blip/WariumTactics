@@ -1,0 +1,21 @@
+{
+  "credit": "Made with Blockbench",
+  "textures": {
+    "0": "wariumtactics:block/autocannon_drum_slab",
+    "particle": "wariumtactics:block/autocannon_drum_slab"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 8, 16],
+      "faces": {
+        "north": { "uv": [12, 14.5, 14, 15.5], "texture": "#0", "cullface": "north" },
+        "east": { "uv": [10, 14.5, 12, 15.5], "texture": "#0", "cullface": "east" },
+        "south": { "uv": [12, 14.5, 14, 15.5], "texture": "#0", "cullface": "south" },
+        "west": { "uv": [8, 14.5, 10, 15.5], "texture": "#0", "cullface": "west" },
+        "up": { "uv": [4, 14, 6, 16], "texture": "#0" },
+        "down": { "uv": [14, 14, 16, 16], "texture": "#0", "cullface": "down" }
+      }
+    }
+  ]
+}

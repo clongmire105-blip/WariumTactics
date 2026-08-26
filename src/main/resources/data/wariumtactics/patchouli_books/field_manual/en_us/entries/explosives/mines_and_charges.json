@@ -1,0 +1,26 @@
+{
+  "name": "Mines & Charges",
+  "icon": "wariumtactics:c4",
+  "category": "wariumtactics:explosives",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:c4",
+      "title": "C4",
+      "text": "C4 is a placed explosive for demolition and ambushes. Pair it with the C4 Detonator to trigger charges at the right moment."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:c4_detonator",
+      "title": "Detonator",
+      "text": "The C4 Detonator controls linked or tracked C4 charges. Keep it safe; losing the detonator can leave placed charges inconvenient to use."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:claymore",
+      "title": "Claymore",
+      "text": "Claymores are directional defensive explosives. Place them to cover approaches, doors, ramps, or blind spots around a vehicle park."
+    }
+  ]
+}

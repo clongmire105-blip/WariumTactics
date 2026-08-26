@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "DTD",
+    "RIR"
+  ],
+  "key": {
+    "S": { "item": "crusty_chunks:steelplate" },
+    "D": { "item": "crusty_chunks:volatile_dust" },
+    "T": { "item": "crusty_chunks:tech_component" },
+    "R": { "item": "crusty_chunks:steel_wire" },
+    "I": { "item": "minecraft:observer" }
+  },
+  "result": { "item": "wariumtactics:claymore", "count": 1 }
+}

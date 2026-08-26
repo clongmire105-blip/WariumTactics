@@ -1,0 +1,21 @@
+{
+  "textures": {
+    "cover": "crusty_chunks:block/aluminumarmor",
+    "muzzle": "wariumtactics:block/aluminum_double_autocannon_barrel_slab",
+    "particle": "crusty_chunks:block/aluminumarmor"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 8, 16],
+      "faces": {
+        "down": { "texture": "#cover", "cullface": "down" },
+        "up": { "texture": "#cover" },
+        "north": { "uv": [0, 8, 16, 16], "texture": "#muzzle", "cullface": "north" },
+        "south": { "uv": [0, 8, 16, 16], "texture": "#muzzle", "cullface": "south" },
+        "west": { "texture": "#cover", "cullface": "west" },
+        "east": { "texture": "#cover", "cullface": "east" }
+      }
+    }
+  ]
+}

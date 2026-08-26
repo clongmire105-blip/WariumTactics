@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "D"
+  ],
+  "key": {
+    "D": {
+      "item": "crusty_chunks:autocannon_drum"
+    }
+  },
+  "result": {
+    "item": "wariumtactics:autocannon_drum_slab",
+    "count": 2
+  }
+}

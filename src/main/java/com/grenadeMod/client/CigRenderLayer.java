@@ -28,7 +28,7 @@ public class CigRenderLayer extends RenderLayer<Player, PlayerModel<Player>> {
         if (player.hasEffect(ModMobEffects.SMOKING.get())) {
             poseStack.pushPose();
             this.getParentModel().getHead().translateAndRotate(poseStack);
-            // Shift slightly to the side and forward/down to align with mouth
+            // Keep the cigarette anchored at the corner of the player's mouth.
             poseStack.translate(0.1D, -0.08D, -0.12D);
             
             VertexConsumer vertexConsumer = buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE));

@@ -1,8 +1,11 @@
 package com.grenadeMod.client;
 
 import com.grenadeMod.compat.ModNetworking;
-import com.grenadeMod.compat.asval.AsValAnimatedItem;
 import com.grenadeMod.compat.ks23.Ks23AnimatedItem;
+import com.grenadeMod.compat.radar.RadarDisplayToggleClient;
+import com.grenadeMod.compat.rscamera.RsCameraDesignationPointActionC2SPacket;
+import com.grenadeMod.compat.rscamera.RsCameraDesignationPointModeC2SPacket;
+import com.grenadeMod.compat.rscamera.RsCameraDesignationToggleC2SPacket;
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
 import com.grenadeMod.compat.rscamera.RsCameraNightVisionToggleC2SPacket;
 import com.grenadeMod.grenadeMod;
@@ -13,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -40,22 +42,37 @@ public class ClientKeyEvents {
             "key.categories.wariumtactics"
     );
 
+    public static final KeyMapping RS_CAMERA_DESIGNATE_KEY = new KeyMapping(
+            "key.wariumtactics.rs_camera_designate",
+            GLFW.GLFW_KEY_CAPS_LOCK,
+            "key.categories.wariumtactics"
+    );
+
+    public static final KeyMapping RS_CAMERA_DESIGNATE_CONFIRM_KEY = new KeyMapping(
+            "key.wariumtactics.rs_camera_designate_confirm",
+            GLFW.GLFW_KEY_B,
+            "key.categories.wariumtactics"
+    );
+
+    public static final KeyMapping RS_CAMERA_DESIGNATE_MODE_KEY = new KeyMapping(
+            "key.wariumtactics.rs_camera_designate_mode",
+            GLFW.GLFW_KEY_V,
+            "key.categories.wariumtactics"
+    );
+
     public static final KeyMapping AIM_TOGGLE_KEY = new KeyMapping(
             "key.wariumtactics.ks23_aim_toggle",
             GLFW.GLFW_KEY_NUM_LOCK,
             "key.categories.wariumtactics"
     );
 
-    private static boolean asValAdsKeyWasDown = false;
-    private static boolean asValReloadKeyWasDown = false;
+    public static final KeyMapping RADAR_SCREEN_TOGGLE_KEY = new KeyMapping(
+            "key.wariumtactics.radar_screen_toggle",
+            GLFW.GLFW_KEY_G,
+            "key.categories.wariumtactics"
+    );
 
-    @SubscribeEvent
-    public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
-        event.register(RELOAD_KEY);
-        event.register(AIM_TOGGLE_KEY);
-        event.register(RS_CAMERA_ZOOM_KEY);
-        event.register(RS_CAMERA_NIGHT_VISION_KEY);
-    }
+
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -63,6 +80,12 @@ public class ClientKeyEvents {
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+
+        RadarDisplayToggleClient.tickSeatedGate(mc);
+
+        while (RADAR_SCREEN_TOGGLE_KEY.consumeClick()) {
+            RadarDisplayToggleClient.toggle(mc);
+        }
 
         while (RS_CAMERA_ZOOM_KEY.consumeClick()) {
             if (RsCameraClientState.isViewing()) {
@@ -90,48 +113,27 @@ public class ClientKeyEvents {
             }
         }
 
-        boolean adsDown = CrustyChunksModKeyMappings.ADS.isDown();
-        if (adsDown && !asValAdsKeyWasDown) {
-            ItemStack main = mc.player.getMainHandItem();
-            if (main.getItem() instanceof AsValAnimatedItem) {
-                var tag = main.getOrCreateTag();
-                long now = mc.level != null ? mc.level.getGameTime() : 0L;
+        while (RS_CAMERA_DESIGNATE_KEY.consumeClick()) {
+            if (!RsCameraClientState.isViewing()) continue;
+            if (!RsCameraClientState.hasLaserDesignatorCapability()) {
+                mc.player.displayClientMessage(Component.literal("Laser Designator Upgrade required."), true);
+                continue;
+            }
+            boolean desired = !RsCameraClientState.isCameraDesignationModeEnabled();
+            ModNetworking.INSTANCE.sendToServer(new RsCameraDesignationToggleC2SPacket(desired));
+        }
 
-                if (!AsValAnimatedItem.isActionBusy(main, now)) {
-                    boolean newAiming = !tag.getBoolean(AsValAnimatedItem.NBT_AIMING);
-                    long seq = AsValAnimatedItem.nextAnimSeq(tag);
-                    String animKey = newAiming ? "ADS" : "UnADS";
+        while (RS_CAMERA_DESIGNATE_MODE_KEY.consumeClick()) {
+            if (!RsCameraClientState.isViewing() || !RsCameraClientState.isCameraDesignationModeEnabled()) continue;
+            ModNetworking.INSTANCE.sendToServer(new RsCameraDesignationPointModeC2SPacket());
+        }
 
-                    tag.putBoolean(AsValAnimatedItem.NBT_AIMING, newAiming);
-                    AsValAnimatedItem.primeClientOneShot(main, animKey, seq, now);
-                    ModNetworking.INSTANCE.sendToServer(new ModNetworking.AsValAimTogglePacket(newAiming, seq));
-                }
+        while (RS_CAMERA_DESIGNATE_CONFIRM_KEY.consumeClick()) {
+            if (RsCameraClientState.isViewing() && RsCameraClientState.isCameraDesignationModeEnabled()) {
+                ModNetworking.INSTANCE.sendToServer(new RsCameraDesignationPointActionC2SPacket());
             }
         }
-        asValAdsKeyWasDown = adsDown;
 
-        boolean reloadDown = CrustyChunksModKeyMappings.RELOAD.isDown();
-        if (reloadDown && !asValReloadKeyWasDown) {
-            ItemStack main = mc.player.getMainHandItem();
-            if (main.getItem() instanceof AsValAnimatedItem) {
-                ItemStack off = mc.player.getOffhandItem();
-                long now = mc.level != null ? mc.level.getGameTime() : 0L;
-
-                if (!AsValAnimatedItem.isActionBusy(main, now)) {
-                    ModNetworking.INSTANCE.sendToServer(new ModNetworking.AsValReloadPacket());
-                }
-            }
-        }
-        asValReloadKeyWasDown = reloadDown;
-
-
-        ItemStack asValMain = mc.player.getMainHandItem();
-        if (asValMain.getItem() instanceof AsValAnimatedItem) {
-            long now = mc.level != null ? mc.level.getGameTime() : 0L;
-            if (mc.options.keyUse.isDown() && !AsValAnimatedItem.isActionBusy(asValMain, now)) {
-                ModNetworking.INSTANCE.sendToServer(new ModNetworking.AsValFirePacket());
-            }
-        }
 
         while (AIM_TOGGLE_KEY.consumeClick()) {
             ItemStack main = mc.player.getMainHandItem();

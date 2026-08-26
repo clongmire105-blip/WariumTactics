@@ -1,0 +1,96 @@
+﻿{
+    "variants":  {
+                     "era_stage=1,facing=north":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta_stage_1"
+                                                  },
+                     "era_stage=1,facing=east":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_1",
+                                                     "y":  90
+                                                 },
+                     "era_stage=1,facing=south":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta_stage_1",
+                                                      "y":  180
+                                                  },
+                     "era_stage=1,facing=west":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_1",
+                                                     "y":  270
+                                                 },
+                     "era_stage=1,facing=up":  {
+                                                   "model":  "wariumtactics:block/offset_era_magenta_stage_1",
+                                                   "x":  270
+                                               },
+                     "era_stage=1,facing=down":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_1",
+                                                     "x":  90
+                                                 },
+                     "era_stage=2,facing=north":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta_stage_2"
+                                                  },
+                     "era_stage=2,facing=east":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_2",
+                                                     "y":  90
+                                                 },
+                     "era_stage=2,facing=south":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta_stage_2",
+                                                      "y":  180
+                                                  },
+                     "era_stage=2,facing=west":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_2",
+                                                     "y":  270
+                                                 },
+                     "era_stage=2,facing=up":  {
+                                                   "model":  "wariumtactics:block/offset_era_magenta_stage_2",
+                                                   "x":  270
+                                               },
+                     "era_stage=2,facing=down":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_2",
+                                                     "x":  90
+                                                 },
+                     "era_stage=3,facing=north":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta_stage_3"
+                                                  },
+                     "era_stage=3,facing=east":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_3",
+                                                     "y":  90
+                                                 },
+                     "era_stage=3,facing=south":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta_stage_3",
+                                                      "y":  180
+                                                  },
+                     "era_stage=3,facing=west":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_3",
+                                                     "y":  270
+                                                 },
+                     "era_stage=3,facing=up":  {
+                                                   "model":  "wariumtactics:block/offset_era_magenta_stage_3",
+                                                   "x":  270
+                                               },
+                     "era_stage=3,facing=down":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta_stage_3",
+                                                     "x":  90
+                                                 },
+                     "era_stage=4,facing=north":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta"
+                                                  },
+                     "era_stage=4,facing=east":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta",
+                                                     "y":  90
+                                                 },
+                     "era_stage=4,facing=south":  {
+                                                      "model":  "wariumtactics:block/offset_era_magenta",
+                                                      "y":  180
+                                                  },
+                     "era_stage=4,facing=west":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta",
+                                                     "y":  270
+                                                 },
+                     "era_stage=4,facing=up":  {
+                                                   "model":  "wariumtactics:block/offset_era_magenta",
+                                                   "x":  270
+                                               },
+                     "era_stage=4,facing=down":  {
+                                                     "model":  "wariumtactics:block/offset_era_magenta",
+                                                     "x":  90
+                                                 }
+                 }
+}

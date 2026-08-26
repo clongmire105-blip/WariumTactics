@@ -1,0 +1,30 @@
+{
+  "name": "RS Camera System",
+  "icon": "wariumtactics:rs_camera",
+  "category": "wariumtactics:camera_laser",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:rs_camera",
+      "title": "RS Camera",
+      "text": "The RS Camera provides a remote sight for vehicles and emplacements. Link it through the camera/control flow, then use a Camera Control Card to enter the view."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:rs_camera",
+      "text": "Place the camera on the vehicle where the sight should originate. The camera can drive HUD, zoom, night vision, laser designation, and remote weapon aiming depending on installed upgrades."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "wariumtactics:camera_control_card",
+      "title": "Control Card",
+      "text": "The Camera Control Card is the portable access token for RS camera viewing. Keep it in inventory while operating cameras; losing the card can force the view to exit."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "wariumtactics:camera_control_card",
+      "text": "Use the camera upgrade screen to insert or remove upgrades. The installed upgrades determine what appears on the camera HUD."
+    }
+  ]
+}

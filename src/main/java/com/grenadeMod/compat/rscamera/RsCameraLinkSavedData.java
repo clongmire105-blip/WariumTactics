@@ -60,6 +60,35 @@ public class RsCameraLinkSavedData extends SavedData {
         setDirty();
     }
 
+    public void remapPositions(Set<BlockPos> moved, BlockPos delta) {
+        if (moved == null || moved.isEmpty() || delta == null) return;
+        Map<BlockPos, Set<BlockPos>> remapped = new HashMap<>();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : links.entrySet()) {
+            BlockPos control = remap(entry.getKey(), moved, delta);
+            Set<BlockPos> cameras = remapped.computeIfAbsent(control, ignored -> new HashSet<>());
+            for (BlockPos camera : entry.getValue()) {
+                cameras.add(remap(camera, moved, delta));
+            }
+        }
+        links.clear();
+        links.putAll(remapped);
+        rebuildReverseLookup();
+        setDirty();
+    }
+
+    private void rebuildReverseLookup() {
+        cameraToControl.clear();
+        for (Map.Entry<BlockPos, Set<BlockPos>> entry : links.entrySet()) {
+            for (BlockPos camera : entry.getValue()) {
+                cameraToControl.put(camera, entry.getKey());
+            }
+        }
+    }
+
+    private static BlockPos remap(BlockPos pos, Set<BlockPos> moved, BlockPos delta) {
+        return moved.contains(pos) ? pos.offset(delta) : pos;
+    }
+
     public static RsCameraLinkSavedData load(CompoundTag tag) {
         RsCameraLinkSavedData data = new RsCameraLinkSavedData();
         if (!tag.contains(TAG_ENTRIES, Tag.TAG_LIST)) return data;

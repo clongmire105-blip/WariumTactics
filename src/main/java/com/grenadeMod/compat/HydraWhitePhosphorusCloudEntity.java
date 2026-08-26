@@ -170,7 +170,11 @@ public class HydraWhitePhosphorusCloudEntity extends Entity {
             return;
         }
 
-        applyCloudBurn(serverLevel);
+        // Burn effects last well beyond this cadence; refreshing every five ticks
+        // avoids a living-entity AABB scan for every active cloud on every tick.
+        if (this.life % 5 == 0) {
+            applyCloudBurn(serverLevel);
+        }
 
         this.life++;
         if (this.life >= MAX_LIFETIME_TICKS) {

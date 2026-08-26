@@ -1,6 +1,7 @@
 package com.grenadeMod.compat.fuel;
 
 import com.grenadeMod.compat.ModNetworking;
+import com.grenadeMod.compat.RadarTransponderFeature;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
@@ -42,16 +43,8 @@ public class RequestFuelSummaryC2SPacket {
             FuelTankLinkSavedData data = FuelTankLinkSavedData.get(level);
             data.pruneInvalidFor(level, controlPos);
 
-            DropFuelTankHudLinkSavedData hudData = DropFuelTankHudLinkSavedData.get(level);
-            hudData.pruneInvalidFor(level, controlPos);
-
             Map<String, long[]> byFluid = new HashMap<>();
             long totalCapacityAll = 0L;
-
-            // External (drop) tank aggregate
-            String extFluidId = null;
-            long extAmt = 0L;
-            long extCap = 0L;
 
             for (BlockPos tankPos : data.getLinkedTanks(controlPos)) {
                 if (!level.hasChunkAt(tankPos)) continue;
@@ -80,38 +73,15 @@ public class RequestFuelSummaryC2SPacket {
                 }
             }
 
-            // Aggregate external drop tanks linked to this CONTROL NODE (HUD link via valkyrien_warium:linker)
-            java.util.Set<BlockPos> linkedDrops = hudData.getLinkedDropTanks(controlPos);
-            if (!linkedDrops.isEmpty()) {
-                java.util.Set<String> typeSet = new java.util.HashSet<>();
-                for (BlockPos dropPos : linkedDrops) {
-                    if (!level.hasChunkAt(dropPos)) continue;
-                    BlockEntity dbe = level.getBlockEntity(dropPos);
-                    if (!(dbe instanceof DropFuelTankBlockEntity dtBe)) continue;
-
-                    extCap += DropFuelTankBlockEntity.CAPACITY_MB;
-
-                    FluidStack fs = dtBe.getFluid();
-                    if (fs.isEmpty()) continue;
-
-                    var fid = ForgeRegistries.FLUIDS.getKey(fs.getFluid());
-                    String idStr = (fid != null) ? fid.toString() : fs.getDisplayName().getString();
-                    typeSet.add(idStr);
-                    extAmt += fs.getAmount();
-                }
-
-                if (extCap > 0) {
-                    if (typeSet.isEmpty()) {
-                        extFluidId = "empty";
-                    } else if (typeSet.size() == 1) {
-                        extFluidId = typeSet.iterator().next();
-                    } else {
-                        extFluidId = "mixed";
-                    }
-                }
+            // Empty linked tanks still belong to the active reservoir and must remain in its HUD capacity.
+            // Keep per-fluid capacities separate only when the control node genuinely has mixed fuels linked.
+            if (byFluid.size() == 1) {
+                byFluid.values().iterator().next()[1] = totalCapacityAll;
             }
 
-            FuelSummaryS2CPacket reply = new FuelSummaryS2CPacket(controlPos, byFluid, totalCapacityAll, extFluidId, extAmt, extCap);
+            String transponderCode = RadarTransponderFeature.findLocalTransponderCode(level, controlPos);
+            FuelSummaryS2CPacket reply = new FuelSummaryS2CPacket(
+                    controlPos, byFluid, totalCapacityAll, null, 0L, 0L, transponderCode);
             ModNetworking.INSTANCE.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player), reply);
         });
 

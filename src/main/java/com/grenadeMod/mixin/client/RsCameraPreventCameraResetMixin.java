@@ -1,6 +1,7 @@
 package com.grenadeMod.mixin.client;
 
 import com.grenadeMod.compat.rscamera.RsCameraClientState;
+import com.grenadeMod.compat.tvmissile.TvMissileClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,18 +19,22 @@ public class RsCameraPreventCameraResetMixin {
 
     @Inject(method = "setCameraEntity(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
     private void wariumtactics$rs$blockCameraReset(Entity newCameraEntity, CallbackInfo ci) {
-        if (!RsCameraClientState.isViewing()) return;
+        if (!RsCameraClientState.isViewing() && !TvMissileClientState.isViewing()) return;
 
         Minecraft mc = (Minecraft) (Object) this;
         if (mc.level == null) return;
 
-        int desiredId = RsCameraClientState.getCameraEntityId();
-        if (desiredId < 0) return;
-
-        Entity desired = mc.level.getEntity(desiredId);
+        Entity desired;
+        if (TvMissileClientState.isViewing()) {
+            desired = TvMissileClientState.getOrCreateCameraEntity(mc);
+        } else {
+            int desiredId = RsCameraClientState.getCameraEntityId();
+            if (desiredId < 0) return;
+            desired = mc.level.getEntity(desiredId);
+        }
         if (desired == null) return;
 
-        // Allow setting to our remote camera entity; block everything else.
+        // Allow setting to our possessed camera entity; block everything else.
         if (newCameraEntity != desired) {
             ci.cancel();
         }

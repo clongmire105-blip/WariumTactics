@@ -1,0 +1,23 @@
+{
+  "name": "Radar & Warnings",
+  "icon": "wariumtactics:remote_weapons_computer",
+  "category": "wariumtactics:vehicle_support",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Radar Support",
+      "text": "Warium Tactics adds support code around WariumVS radar behavior, radar screens, transponders, slug filtering, and warning HUDs. Most radar blocks still use standard WariumVS control behavior."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Radar Screens",
+      "text": "Radar display keybinds can toggle Warium Tactics radar screens where supported. If a radar does not respond, verify it is linked, powered or enabled by WariumVS rules, and mounted on the expected vehicle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Missile Warnings",
+      "text": "Compatible warning systems can play Russian-style alert tones and HUD feedback for radar pings, locks, missile launches, and laser designation threats."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+    "replace":  false,
+    "values":  [
+                   "wariumtactics:double_autocannon_barrel_slab",
+                   "wariumtactics:double_autocannon_slab_wing",
+                   "wariumtactics:autocannon_drum_slab",
+                   "wariumtactics:aluminum_autocannon_barrel_slab",
+                   "wariumtactics:aluminum_double_autocannon_barrel_slab",
+                   "wariumtactics:black_slab_stabilizer",
+                   "wariumtactics:blue_slab_stabilizer",
+                   "wariumtactics:brown_slab_stabilizer",
+                   "wariumtactics:cyan_slab_stabilizer",
+                   "wariumtactics:gray_slab_stabilizer",
+                   "wariumtactics:green_slab_stabilizer",
+                   "wariumtactics:light_blue_slab_stabilizer",
+                   "wariumtactics:light_gray_slab_stabilizer",
+                   "wariumtactics:lime_slab_stabilizer",
+                   "wariumtactics:magenta_slab_stabilizer",
+                   "wariumtactics:orange_slab_stabilizer",
+                   "wariumtactics:pink_slab_stabilizer",
+                   "wariumtactics:purple_slab_stabilizer",
+                   "wariumtactics:red_slab_stabilizer",
+                   "wariumtactics:white_slab_stabilizer",
+                   "wariumtactics:yellow_slab_stabilizer"
+               ]
+}

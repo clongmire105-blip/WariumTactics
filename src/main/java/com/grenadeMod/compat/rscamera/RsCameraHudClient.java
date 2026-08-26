@@ -1,16 +1,24 @@
 package com.grenadeMod.compat.rscamera;
 
 import com.grenadeMod.grenadeMod;
+import com.grenadeMod.compat.laserdesignator.LaserDesignationHudClient;
 import com.grenadeMod.compat.weapon.WeaponClientState;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+
+import java.util.Locale;
 
 /**
  * Camera-view HUD overlay (only while RS remote camera viewing).
@@ -28,6 +36,8 @@ public final class RsCameraHudClient {
     private static int HUD_COLOR = RsCameraHudDefaults.DEFAULT_HUD_COLOR;
     private static int HUD_COLOR_DIM = 0xCC55FF55;
     private static final int LINE_THICK = 2;
+    public static final int RETICLE_HALF_W = 95;
+    public static final int RETICLE_HALF_H = 58;
 
     // -------------------------
     // HUD glow tuning
@@ -45,7 +55,9 @@ public final class RsCameraHudClient {
     public static void onOverlayPre(RenderGuiOverlayEvent.Pre event) {
         if (!RsCameraClientState.isViewing()) return;
         try {
-            if (event.getOverlay() != null && event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+            if (event.getOverlay() != null
+                    && (event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())
+                    || event.getOverlay().id().equals(VanillaGuiOverlay.EXPERIENCE_BAR.id()))) {
                 event.setCanceled(true);
             }
         } catch (Throwable ignored) {
@@ -90,7 +102,9 @@ public final class RsCameraHudClient {
         // -------------------------
         // Zoom text (between compass and reticle box)
         // -------------------------
-        String zoom = RsCameraClientState.isZoomed() ? "ZOOM 3X" : "ZOOM 1X";
+        String zoom = RsCameraClientState.isZoomed()
+                ? String.format(Locale.ROOT, "ZOOM %.1fX", zoomFramelineMagnification(sw, sh))
+                : "ZOOM 1X";
         // Slightly lower so it does not collide with the heading readout.
         int zoomY = 56;
         gg.drawString(font, zoom, cx - (font.width(zoom) / 2), zoomY, HUD_COLOR, true);
@@ -107,6 +121,15 @@ public final class RsCameraHudClient {
         // Reticle: corner brackets + plus
         // -------------------------
         drawCornerReticle(gg, cx, cy);
+        drawRangefinder(gg, font, mc, cx, cy);
+        LaserDesignationHudClient.renderCameraDesignationStatus(gg, font, cx - 95 - 128, cy - 42, HUD_COLOR);
+        LaserDesignationHudClient.renderCameraDesignationWorldBlip(gg, font, mc, sw, sh, HUD_COLOR);
+        LaserDesignationHudClient.renderHitConfirmReticle(gg, cx, cy, HUD_COLOR);
+        if (RsCameraClientState.isCameraDesignationModeEnabled()) {
+            String frequency = "FM " + RsCameraClientState.getLaserFrequencyHz() + " Hz";
+            gg.drawString(font, frequency, cx - font.width(frequency) / 2,
+                    cy + RETICLE_HALF_H + 7, HUD_COLOR, true);
+        }
 
         // -------------------------
         // Weapon HUD (right of reticle)
@@ -139,8 +162,8 @@ public final class RsCameraHudClient {
         var control = RsCameraClientState.getControlPos();
 
         // Reticle box size (must match drawCornerReticle)
-        int halfW = 95;
-        int halfH = 58;
+        int halfW = RETICLE_HALF_W;
+        int halfH = RETICLE_HALF_H;
 
         int x = cx + halfW + 22;
         int y = cy - halfH + 6;
@@ -174,14 +197,64 @@ public final class RsCameraHudClient {
         }
     }
 
+    private static void drawRangefinder(GuiGraphics gg, Font font, Minecraft mc, int cx, int cy) {
+        double range = measureRangeMeters(mc);
+        String text = Double.isFinite(range) ? String.format(java.util.Locale.ROOT, "%.0f m", range) : "--- m";
+        int x = cx - RETICLE_HALF_W - 8 - font.width(text);
+        int y = cy - 60;
+        gg.drawString(font, text, x, y, HUD_COLOR, true);
+    }
+
+    public static double zoomFramelineMagnification(int screenWidth, int screenHeight) {
+        double horizontal = screenWidth / (double) (RETICLE_HALF_W * 2);
+        double vertical = screenHeight / (double) (RETICLE_HALF_H * 2);
+        return Math.max(1.0D, Math.min(horizontal, vertical));
+    }
+
+    private static double measureRangeMeters(Minecraft mc) {
+        if (mc == null || mc.level == null || mc.player == null || mc.gameRenderer == null) {
+            return Double.NaN;
+        }
+        try {
+            Camera camera = mc.gameRenderer.getMainCamera();
+            if (camera == null) return Double.NaN;
+            Vec3 from = camera.getPosition();
+            org.joml.Vector3f lookVec = camera.getLookVector();
+            Vec3 look = new Vec3(lookVec.x(), lookVec.y(), lookVec.z());
+            if (look.lengthSqr() < 1.0E-8D) return Double.NaN;
+            look = look.normalize();
+            Vec3 to = from.add(look.scale(2000.0D));
+            ClipContext context = new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player);
+            BlockHitResult hit = mc.level.clip(context);
+            try {
+                BlockHitResult shipHit = org.valkyrienskies.mod.common.world.RaycastUtilsKt.clipIncludeShips(mc.level, context, false, null);
+                hit = nearestHit(from, hit, shipHit);
+            } catch (Throwable ignored) {}
+            if (hit == null || hit.getType() == HitResult.Type.MISS) return Double.NaN;
+            return hit.getLocation().distanceTo(from);
+        } catch (Throwable ignored) {
+            return Double.NaN;
+        }
+    }
+
+    private static BlockHitResult nearestHit(Vec3 from, BlockHitResult first, BlockHitResult second) {
+        if (first == null || first.getType() == HitResult.Type.MISS) {
+            return second == null ? first : second;
+        }
+        if (second == null || second.getType() == HitResult.Type.MISS) {
+            return first;
+        }
+        return second.getLocation().distanceToSqr(from) < first.getLocation().distanceToSqr(from) ? second : first;
+    }
+
     // -------------------------
     // Rendering helpers
     // -------------------------
 
     private static void drawCornerReticle(GuiGraphics gg, int cx, int cy) {
         // Corner bracket box size (rectangle, wider than tall)
-        int halfW = 95;
-        int halfH = 58;
+        int halfW = RETICLE_HALF_W;
+        int halfH = RETICLE_HALF_H;
         int cornerLen = 16;
 
         int left = cx - halfW;

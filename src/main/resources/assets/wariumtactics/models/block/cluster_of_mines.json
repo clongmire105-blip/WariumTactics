@@ -1,3 +1,8 @@
 {
-  "parent": "crusty_chunks:block/cluster_of_bombs"
+  "parent": "crusty_chunks:block/cluster_of_bombs",
+  "textures": {
+    "all": "wariumtactics:block/mine_bomblet",
+    "1": "wariumtactics:block/mine_bomblet",
+    "particle": "wariumtactics:block/mine_bomblet"
+  }
 }

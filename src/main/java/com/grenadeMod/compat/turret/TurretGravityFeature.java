@@ -32,7 +32,6 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.minecraftforge.common.extensions.IForgeMenuType;
-import net.mcreator.valkyrienwarium.ships.GravityInducedShips;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -205,7 +204,10 @@ public final class TurretGravityFeature {
     }
 
     private static boolean isShaftBlock(ResourceLocation id) {
-        return Objects.equals(id, ROTATOR_SHAFT) || Objects.equals(id, ROTOR_SHAFT_OLD) || Objects.equals(id, ENCASED_ROTOR_SHAFT);
+        return Objects.equals(id, ROTATOR_SHAFT)
+                || Objects.equals(id, ROTOR_SHAFT_OLD)
+                || Objects.equals(id, ENCASED_ROTOR_SHAFT)
+                || (grenadeMod.MODID.equals(id.getNamespace()) && id.getPath().endsWith("_encased_rotorshaft"));
     }
 
     private static boolean isOpenTool(Player player) {
@@ -224,33 +226,19 @@ public final class TurretGravityFeature {
     // ------------------------------------------------------------
 
     /**
-     * Reads the WariumVS per-ship gravity for the ship that contains {@code pos}.
-     * Falls back to 1.0 if unavailable.
+     * Reads the stored Warium Tactics turret gravity value first, then falls back to
+     * the live WariumVS ship gravity for the ship containing {@code pos}.
      */
     private static double getShipGravity(Level level, BlockPos pos) {
-        try {
-            GravityInducedShips inst = GravityInducedShips.get(level, pos);
-            if (inst == null) return 1.0;
-            Number g = inst.getGravity();
-            return g != null ? g.doubleValue() : 1.0;
-        } catch (Throwable t) {
-            return 1.0;
-        }
+        return TurretGravityRuntime.getStoredOrLiveGravity(level, pos);
     }
 
     /**
-     * Sets the WariumVS per-ship gravity for the ship that contains {@code pos}.
+     * Stores the requested gravity on the shaft block entity and applies it to both
+     * the shaft's own ship and the linked WariumVS bearing/rotator child ship.
      */
     private static void setShipGravity(Level level, BlockPos pos, double gravity) {
-        try {
-            double g = gravity;
-            if (Double.isNaN(g) || Double.isInfinite(g)) g = 1.0;
-            g = Math.max(0.0, Math.min(2.0, g));
-
-            GravityInducedShips inst = GravityInducedShips.get(level, pos);
-            if (inst == null) return;
-            inst.setGravity(Double.valueOf(g));
-        } catch (Throwable ignored) {
-        }
+        TurretGravityRuntime.setStoredGravityAndApply(level, pos, gravity);
     }
+
 }

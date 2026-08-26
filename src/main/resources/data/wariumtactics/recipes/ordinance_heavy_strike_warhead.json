@@ -6,10 +6,10 @@
     "EDE"
   ],
   "key": {
-    "A": { "item": "crusty_chunks:impact_fuze" },
-    "B": { "item": "crusty_chunks:bent_component" },
+    "A": { "item": "crusty_chunks:radar_component" },
+    "B": { "item": "crusty_chunks:advanced_component" },
     "C": { "item": "crusty_chunks:shaped_charge_fuze" },
-    "D": { "item": "crusty_chunks:volatile_dust" },
+    "D": { "item": "crusty_chunks:medium_bomb" },
     "E": { "item": "crusty_chunks:steelplate" }
   },
   "result": {

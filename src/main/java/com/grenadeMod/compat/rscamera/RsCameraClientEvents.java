@@ -10,9 +10,13 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.mcreator.valkyrienwarium.entity.SeatEntityEntity;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -36,6 +40,8 @@ public class RsCameraClientEvents {
     // Track whether we applied NV so we don't remove a legitimate potion effect.
     private static boolean appliedNv;
     private static boolean playerHadNvBefore;
+    private static boolean shiftWasDown;
+    private static boolean consumeShiftUntilReleased;
 
     private static boolean isHoldingCard(Minecraft mc) {
         if (mc.player == null) return false;
@@ -51,6 +57,59 @@ public class RsCameraClientEvents {
     private static void forceLocalStop() {
         com.grenadeMod.compat.weapon.WeaponClientState.clear();
         RsCameraClientState.stopViewing();
+    }
+
+    private static void forceLocalDisconnectCleanup() {
+        com.grenadeMod.compat.weapon.WeaponClientState.clear();
+        RsCameraClientState.forceResetForDisconnectOrWorldChange();
+        lastViewing = false;
+        lastWeaponReqGameTime = -9999;
+        appliedNv = false;
+        playerHadNvBefore = false;
+        shiftWasDown = false;
+        consumeShiftUntilReleased = false;
+    }
+
+    /**
+     * Consume the camera-exit sneak press before LocalPlayer can turn it into a dismount packet.
+     * Keep consuming that same physical press after the view closes; the player must release Shift
+     * before a later press is allowed to leave the seat normally.
+     */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onMovementInput(MovementInputUpdateEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || event.getEntity() != mc.player) return;
+
+        boolean shiftDown = event.getInput().shiftKeyDown;
+        if (!shiftDown) {
+            shiftWasDown = false;
+            consumeShiftUntilReleased = false;
+            return;
+        }
+
+        boolean viewing = RsCameraClientState.isViewing();
+        if (viewing && !shiftWasDown) {
+            shiftWasDown = true;
+            consumeShiftUntilReleased = true;
+            ModNetworking.INSTANCE.sendToServer(new RsCameraStopC2SPacket());
+        }
+
+        if (viewing || consumeShiftUntilReleased) {
+            event.getInput().shiftKeyDown = false;
+        }
+    }
+
+    /** Capture keycard right-click before normal item/world interaction can consume or cancel it. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onInteractionKey(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isUseItem() || !RsCameraClientState.isViewing()) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.screen != null || !isHoldingCard(mc)) return;
+
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        ModNetworking.INSTANCE.sendToServer(new RsCameraStopC2SPacket());
     }
 
     // WariumVS is a hard dependency in this project, so we can read the seat channel directly.
@@ -90,6 +149,8 @@ public class RsCameraClientEvents {
             mc.setCameraEntity(camEnt);
         }
 
+        trackAnchorPoint(mc, camEnt);
+
         float camYaw = RsCameraClientState.getCamYaw();
         float camPitch = RsCameraClientState.getCamPitch();
 
@@ -106,12 +167,28 @@ public class RsCameraClientEvents {
         }
     }
 
+    private static void trackAnchorPoint(Minecraft mc, Entity camEnt) {
+        if (mc == null || mc.level == null || camEnt == null) return;
+        if (!RsCameraClientState.isCameraDesignationPointActive()) return;
+        if (!"ANCHOR".equalsIgnoreCase(RsCameraClientState.getCameraDesignationPointMode())) return;
+        try {
+            Vec3 eye = camEnt.getEyePosition(1.0F);
+            RsCameraClientState.trackAnchorPointFromWorldEye(mc.level, eye);
+        } catch (Throwable ignored) {
+        }
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
 
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return;
+        if (mc.player == null || mc.level == null) {
+            if (RsCameraClientState.isViewing()) {
+                forceLocalDisconnectCleanup();
+            }
+            return;
+        }
 
         boolean viewing = RsCameraClientState.isViewing();
 
@@ -119,19 +196,6 @@ public class RsCameraClientEvents {
             lastWeaponReqGameTime = -9999;
         }
         lastViewing = viewing;
-
-        // While actively viewing, suppress shift so the player cannot dismount and strand the POV.
-        // Do not keep suppressing shift after exit; the server-side post-exit no-dismount grace window
-        // was removed so the player can leave their seat immediately after camera mode ends.
-        if (viewing) {
-            mc.options.keyShift.setDown(false);
-        }
-
-        // Robust exit: if use-click happens while viewing and holding the card, request stop.
-        if (viewing && mc.options.keyUse.consumeClick() && isHoldingCard(mc)) {
-            ModNetworking.INSTANCE.sendToServer(new RsCameraStopC2SPacket());
-            return;
-        }
 
         // Night vision effect (no particles) while in camera NV mode.
         // IMPORTANT: run even when not viewing so the effect is removed immediately on exit.
@@ -181,7 +245,9 @@ public class RsCameraClientEvents {
         ModNetworking.INSTANCE.sendToServer(new RsCameraLookC2SPacket(camYaw, camPitch));
         ModNetworking.INSTANCE.sendToServer(new RsCameraAimOffsetsC2SPacket(
                 RsCameraClientState.getYawOffset(),
-                RsCameraClientState.getPitchOffset()
+                RsCameraClientState.getPitchOffset(),
+                camYaw,
+                camPitch
         ));
     }
 
@@ -212,7 +278,12 @@ public class RsCameraClientEvents {
     public static void onRenderTick(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.START) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return;
+        if (mc.player == null || mc.level == null) {
+            if (RsCameraClientState.isViewing()) {
+                forceLocalDisconnectCleanup();
+            }
+            return;
+        }
         if (!RsCameraClientState.isViewing()) return;
 
         // Render-time pose sync is the key smoothness fix. It updates the possessed camera every rendered frame

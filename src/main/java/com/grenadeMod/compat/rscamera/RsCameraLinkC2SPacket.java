@@ -1,9 +1,7 @@
 package com.grenadeMod.compat.rscamera;
 
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,10 +60,8 @@ public class RsCameraLinkC2SPacket {
             RsCameraLinkSavedData links = RsCameraLinkSavedData.get(level);
             links.linkCamera(control, camera);
 
-            // Always show feedback (even if already linked). Actionbar messages can be overwritten quickly
-            // on moving vehicles/ships, so we also send a custom client overlay.
-            Component ok = Component.literal("Linked Successfully!").withStyle(ChatFormatting.GOLD);
-            com.grenadeMod.compat.ModNetworking.sendToPlayer(sp, new RsCameraLinkFeedbackS2CPacket(ok, 40));
+            // WariumVS already renders the standard linker confirmation. A second
+            // custom overlay here caused both messages to occupy the same space.
 
             // If the camera is currently being viewed by anyone, push a HUD config update based on the linked node.
             // (This makes linking immediately take effect for HUD source-of-truth.)

@@ -6,7 +6,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.mcreator.valkyrienwarium.entity.SeatEntityEntity;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -44,15 +43,23 @@ public record RequestSmallRadarHudSnapshotC2SPacket(BlockPos controlPos) {
 
     private static boolean playerIsSeated(ServerPlayer player) {
         Entity vehicle = player.getVehicle();
-        return vehicle instanceof SeatEntityEntity;
+        if (vehicle == null) return false;
+        String name = vehicle.getClass().getName();
+        return name.endsWith("SeatEntityEntity") || name.contains("valkyrienwarium") && name.toLowerCase(java.util.Locale.ROOT).contains("seat");
     }
 
     private static int readSelectedTarget(Entity vehicle) {
-        if (!(vehicle instanceof SeatEntityEntity seat)) return 0;
+        if (vehicle == null) return 0;
         try {
-            return Math.max(0, seat.getEntityData().get(SeatEntityEntity.DATA_SelectedTarget));
+            Class<?> seatClass = Class.forName("net.mcreator.valkyrienwarium.entity.SeatEntityEntity");
+            Object accessor = seatClass.getField("DATA_SelectedTarget").get(null);
+            if (accessor instanceof net.minecraft.network.syncher.EntityDataAccessor<?> dataAccessor) {
+                @SuppressWarnings("unchecked")
+                net.minecraft.network.syncher.EntityDataAccessor<Integer> intAccessor = (net.minecraft.network.syncher.EntityDataAccessor<Integer>) dataAccessor;
+                return Math.max(0, vehicle.getEntityData().get(intAccessor));
+            }
         } catch (Throwable ignored) {
-            return 0;
         }
+        return 0;
     }
 }

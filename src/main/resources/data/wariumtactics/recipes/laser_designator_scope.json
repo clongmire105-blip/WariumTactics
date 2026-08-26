@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " A ",
+    "SLS",
+    " C "
+  ],
+  "key": {
+    "A": { "item": "minecraft:amethyst_shard" },
+    "S": { "item": "crusty_chunks:advanced_alloy_component" },
+    "L": { "item": "wariumtactics:laser_designator" },
+    "C": { "item": "minecraft:spyglass" }
+  },
+  "result": { "item": "wariumtactics:laser_designator_scope", "count": 1 }
+}

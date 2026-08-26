@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=up": { "model": "wariumtactics:block/c4" },
+    "facing=down": { "model": "wariumtactics:block/c4", "x": 180 },
+    "facing=north": { "model": "wariumtactics:block/c4", "x": 90 },
+    "facing=south": { "model": "wariumtactics:block/c4", "x": 90, "y": 180 },
+    "facing=east": { "model": "wariumtactics:block/c4", "x": 90, "y": 90 },
+    "facing=west": { "model": "wariumtactics:block/c4", "x": 90, "y": 270 }
+  }
+}

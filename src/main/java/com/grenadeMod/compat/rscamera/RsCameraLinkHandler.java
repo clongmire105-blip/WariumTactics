@@ -27,7 +27,8 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * standard linker tools (valkyrien_warium:linker and valkyrien_warium:multi_linker_tool).
  *
  * Implementation mirrors WeaponLinkHandler: we read SelectedX/Y/Z from the linker tool after
- * Valkyrien Warium sets it, then store our own mapping in SavedData and show gold "Linked Successfully!".
+ * Valkyrien Warium sets it, then store our own mapping in SavedData while leaving
+ * the standard linker feedback under WariumVS ownership.
  */
 @Mod.EventBusSubscriber(modid = grenadeMod.MODID)
 public class RsCameraLinkHandler {

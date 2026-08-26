@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.mcreator.crustychunks.init.CrustyChunksModParticleTypes;
-import net.mcreator.crustychunks.procedures.ForceChunksProcedure;
+import net.mcreator.crustychunks.procedures.ExplosionExampleProcedure;
 
 public class HydraRocketProjectileEntity extends AbstractArrow implements ItemSupplier {
     public static final double FIRE_SPEAR_THRUST_FACTOR = 1.01D;
@@ -37,7 +37,6 @@ public class HydraRocketProjectileEntity extends AbstractArrow implements ItemSu
     public static final float LAUNCH_SPEED = 6.0F;
     public static final double BASE_DAMAGE = 4.0D;
     public static final int KNOCKBACK = 5;
-    private static final int FORCE_CHUNKS_INTERVAL_TICKS = 4;
 
     public HydraRocketProjectileEntity(EntityType<? extends HydraRocketProjectileEntity> entityType, Level level) {
         super(entityType, level);
@@ -84,11 +83,8 @@ public class HydraRocketProjectileEntity extends AbstractArrow implements ItemSu
     @Override
     public void tick() {
         super.tick();
-
+        // Warium 1.2.8 handles this entity type through data/crusty_chunks/tags/entity_types/chunkloading.json.
         Level level = this.level();
-        if (!level.isClientSide && (this.tickCount == 1 || this.tickCount % FORCE_CHUNKS_INTERVAL_TICKS == 0)) {
-            ForceChunksProcedure.execute(level, this.getX(), this.getY(), this.getZ());
-        }
 
         CompoundTag tag = this.getPersistentData();
         tag.putDouble("MaxTime", MAX_FLIGHT_TIME_TICKS);
@@ -119,6 +115,7 @@ public class HydraRocketProjectileEntity extends AbstractArrow implements ItemSu
 
     private void spawnFlightParticles() {
         Level level = this.level();
+        if (!level.isClientSide) return;
         SimpleParticleType campSmoke = CrustyChunksModParticleTypes.CAMP_SMOKE.get();
         SimpleParticleType rocketFlame = CrustyChunksModParticleTypes.ROCKET_FLAME.get();
         RandomSource random = this.random;
@@ -144,7 +141,7 @@ public class HydraRocketProjectileEntity extends AbstractArrow implements ItemSu
 
         Level level = this.level();
         if (!level.isClientSide) {
-            level.explode(this, this.getX(), this.getY(), this.getZ(), 2.0F, Level.ExplosionInteraction.NONE);
+            ExplosionExampleProcedure.execute(level, this.getX(), this.getY(), this.getZ(), 2.0D);
             this.discard();
         }
     }

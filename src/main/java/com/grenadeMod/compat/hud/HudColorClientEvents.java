@@ -20,6 +20,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 public class HudColorClientEvents {
 
     private static final ResourceLocation CONTROL_SHIFTER_ID = new ResourceLocation("valkyrien_warium", "control_shifter");
+    private static final ResourceLocation MULTI_CONFIGURE_ID = new ResourceLocation("valkyrien_warium", "multi_configure_tool");
     private static final ResourceLocation CONTROL_NODE_BLOCK_ID = new ResourceLocation("valkyrien_warium", "vehicle_control_node");
 
     private static boolean isItem(ItemStack stack, ResourceLocation id) {
@@ -33,7 +34,7 @@ public class HudColorClientEvents {
         if (!level.isClientSide) return;
 
         ItemStack held = e.getItemStack();
-        if (!isItem(held, CONTROL_SHIFTER_ID)) return;
+        if (!isItem(held, CONTROL_SHIFTER_ID) && !isItem(held, MULTI_CONFIGURE_ID)) return;
 
         BlockPos pos = e.getPos();
         ResourceLocation blockId = ForgeRegistries.BLOCKS.getKey(level.getBlockState(pos).getBlock());

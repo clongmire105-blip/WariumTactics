@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "wariumtactics:blocks/double_autocannon_barrel_slab",
+  "pools": [
+    {
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "wariumtactics:double_autocannon_barrel_slab",
+          "functions": [
+            {
+              "conditions": [
+                {
+                  "condition": "minecraft:block_state_property",
+                  "block": "wariumtactics:double_autocannon_barrel_slab",
+                  "properties": { "type": "double" }
+                }
+              ],
+              "count": 2.0,
+              "function": "minecraft:set_count"
+            },
+            { "function": "minecraft:explosion_decay" }
+          ]
+        }
+      ]
+    }
+  ]
+}
